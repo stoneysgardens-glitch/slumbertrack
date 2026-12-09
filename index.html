@@ -2084,6 +2084,155 @@
       // Daily completed sales
       const dailyOrdersList = paidOrders.filter(o => o.orderDate === activeDate);
       const dailyCompleted = dailyOrdersList.reduce((sum, o) => sum + getOrderCreditedTotal(o), 0);
+
+      // Update Monthly Goal Card
+      const mTarget = Number(settings.monthlyGoal) || 100000;
+      const mPct = mTarget > 0 ? Math.min(100, (mtdCompleted / mTarget) * 100) : 0;
+      const mRemaining = Math.max(0, mTarget - mtdCompleted);
+
+      document.getElementById('mtdSalesDisplay').textContent = formatCurrency(mtdCompleted);
+      document.getElementById('monthlyPctBadge').textContent = `${(mTarget > 0 ? (mtdCompleted / mTarget) * 100 : 0).toFixed(1)}%`;
+      document.getElementById('monthlyProgressBar').style.width = `${mPct.toFixed(1)}%`;
+      document.getElementById('monthlyRemainingText').textContent = `${formatCurrency(mRemaining)} remaining to target`;
+
+      // Update Daily Goal Card
+      const dTarget = Number(settings.dailyGoal) || 5000;
+      const dPct = dTarget > 0 ? Math.min(100, (dailyCompleted / dTarget) * 100) : 0;
+      const dRemaining = Math.max(0, dTarget - dailyCompleted);
+
+      document.getElementById('dailySalesDisplay').textContent = formatCurrency(dailyCompleted);
+      document.getElementById('dailyOrdersCountLabel').textContent = `(${dailyOrdersList.length} completed order${dailyOrdersList.length === 1 ? '' : 's'})`;
+      document.getElementById('dailyPctBadge').textContent = `${(dTarget > 0 ? (dailyCompleted / dTarget) * 100 : 0).toFixed(1)}%`;
+      document.getElementById('dailyProgressBar').style.width = `${dPct.toFixed(1)}%`;
+      document.getElementById('dailyRemainingText').textContent = `${formatCurrency(dRemaining)} remaining today`;
+
+      // Update 8 KPI Summary Cards
+      const totalGoalRevenue = activeOrders.reduce((s, o) => s + getOrderCreditedTotal(o), 0);
+      const totalGrandRevenue = activeOrders.reduce((s, o) => s + getOrderGrandTotal(o), 0);
+      const totalDelivery = activeOrders.reduce((s, o) => s + getOrderDelivery(o), 0);
+      const paidDelivery = paidOrders.reduce((s, o) => s + getOrderDelivery(o), 0);
+      const totalProtection = activeOrders.reduce((s, o) => s + getOrderProtection(o), 0);
+      const protectionOrdersCount = activeOrders.filter(o => getOrderProtection(o) > 0).length;
+      const protectionAttachRate = activeOrders.length > 0 ? ((protectionOrdersCount / activeOrders.length) * 100).toFixed(0) : '0';
+      const totalTax = activeOrders.reduce((s, o) => s + getOrderTax(o), 0);
+      const avgOrder = activeOrders.length > 0 ? totalGoalRevenue / activeOrders.length : 0;
+
+      const openLeads = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
+      const pipelineValue = openLeads.reduce((s, l) => s + (Number(l.budgetAmount) || 0), 0);
+      const convertedLeadsCount = pipeline.filter(l => l.status === 'Converted').length;
+
+      document.getElementById('kpiTotalOrders').textContent = activeOrders.length;
+      document.getElementById('kpiPaidOrdersSub').textContent = `${paidOrders.length} paid in full`;
+      document.getElementById('kpiGoalRevenue').textContent = formatCurrency(totalGoalRevenue);
+      document.getElementById('kpiGrandTotalSub').textContent = `Grand: ${formatCurrency(totalGrandRevenue)}`;
+      document.getElementById('kpiDeliveryTotal').textContent = formatCurrency(totalDelivery);
+      document.getElementById('kpiDeliveryPaidSub').textContent = `${formatCurrency(paidDelivery)} paid`;
+      document.getElementById('kpiProtectionTotal').textContent = formatCurrency(totalProtection);
+      document.getElementById('kpiProtectionAttachSub').textContent = `${protectionAttachRate}% attach rate`;
+      document.getElementById('kpiTaxTotal').textContent = formatCurrency(totalTax);
+      document.getElementById('kpiAvgOrder').textContent = formatCurrency(avgOrder);
+      document.getElementById('kpiActiveLeads').textContent = openLeads.length;
+      document.getElementById('kpiPipelineSub').textContent = `${formatCurrency(pipelineValue)} pipeline`;
+      document.getElementById('kpiConversions').textContent = convertedLeadsCount;
+
+      // Update Tab Badges & Header Task Counters
+      const scheduledDeliveriesCount = activeOrders.filter(o => o.status !== 'Delivered' && extractDeliveryDate(o.deliveryDate)).length;
+      const openTasksCount = tasks.filter(t => !t.completed).length;
+
+      document.getElementById('tabOrdersBadge').textContent = orders.length;
+      document.getElementById('tabPipelineBadge').textContent = pipeline.length;
+      document.getElementById('tabCalendarBadge').textContent = scheduledDeliveriesCount;
+      document.getElementById('tabTasksBadge').textContent = openTasksCount;
+      document.getElementById('headerTasksCountBadge').textContent = openTasksCount;
+      document.getElementById('bannerOpenCountText').textContent = `${openTasksCount} open`;
+    }
+
+    // =========================================================================
+    // NAVIGATION TABS & TABLE SORTING
+    // =========================================================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      const tabs = ['orders', 'pipeline', 'calendar', 'tasks'];
+      const capMap = {
+        orders: 'Orders',
+        pipeline: 'Pipeline',
+        calendar: 'Calendar',
+        tasks: 'Tasks'
+      };
+
+      tabs.forEach(t => {
+        const panel = document.getElementById(`${t}TabPanel`);
+        const btn = document.getElementById(`tabBtn${capMap[t]}`);
+        const badge = document.getElementById(`tab${capMap[t]}Badge`);
+        const isActive = t === tabName;
+
+        if (panel) panel.classList.toggle('hidden', !isActive);
+        if (btn) {
+          btn.classList.toggle('tab-active', isActive);
+          btn.classList.toggle('tab-inactive', !isActive);
+        }
+        if (badge) {
+          badge.className = isActive
+            ? 'ml-1 px-2 py-0.5 text-xs rounded-full bg-[#1E3A5F] text-white font-semibold'
+            : 'ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-200 text-slate-700 font-semibold';
+        }
+      });
+
+      if (tabName === 'calendar') renderCalendarTab();
+      if (tabName === 'tasks') renderTasksTab();
+    }
+
+    function sortOrders(key) {
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortState.key = key;
+        sortState.dir = key === 'orderDate' ? 'desc' : 'asc';
+      }
+      renderOrdersTable();
+    }
+
+    function getStatusBadgeClasses(status) {
+      switch (status) {
+        case 'Delivered':
+          return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case 'Scheduled':
+          return 'bg-purple-50 text-purple-700 border-purple-200';
+        case 'Confirmed':
+          return 'bg-blue-50 text-blue-700 border-blue-200';
+        case 'Pending':
+          return 'bg-amber-50 text-amber-800 border-amber-200';
+        case 'Cancelled':
+          return 'bg-rose-50 text-rose-700 border-rose-200';
+        default:
+          return 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+    }
+
+    // =========================================================================
+    // TAB 1: SALES ORDERS RENDERING & INLINE ACTIONS
+    // =========================================================================
+    function renderOrdersTable() {
+      const tbody = document.getElementById('ordersTableBody');
+      const emptyState = document.getElementById('ordersEmptyState');
+      const query = (document.getElementById('orderSearchInput').value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('orderStatusFilter').value;
+      const paymentFilter = document.getElementById('orderPaymentFilter').value;
+
+      const filtered = orders.filter(o => {
+        if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+        if (paymentFilter === 'PAID' && !o.paidInFull) return false;
+        if (paymentFilter === 'DUE' && o.paidInFull) return false;
+        if (!query) return true;
+        const haystack = [
+          o.orderNumber,
+          o.orderDate,
+          o.deliveryDate,
+          o.customerName,
+          o.phone,
+          o.email,
+          o.address,
+          o.itemsPurchased,
           o.status
         ].join(' ').toLowerCase();
         return haystack.includes(query);

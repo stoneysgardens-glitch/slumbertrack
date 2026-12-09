@@ -1920,170 +1920,170 @@
       return Number((getOrderGoalEligibleTotal(o) + getOrderTax(o)).toFixed(2));
     }
 
+    function getOrderCreditedTotal(o) {
+      const base = getOrderGoalEligibleTotal(o);
+      return o.isSplit ? Number((base * 0.5).toFixed(2)) : base;
+    }
+
     function cleanNA(val) {
-// ... existing code ... -->
+      const str = String(val ?? '').trim();
+      return str === '' ? 'N/A' : str;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const themes = {
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        warning: 'bg-amber-600 text-white border-amber-400',
+        error: 'bg-rose-700 text-white border-rose-500',
+        info: 'bg-[#1E3A5F] text-white border-blue-400'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        warning: 'fa-triangle-exclamation',
+        error: 'fa-circle-xmark',
+        info: 'fa-circle-info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold animate-fade ${themes[type] || themes.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    function updateLiveClock() {
+      const clockEl = document.getElementById('headerClock');
+      if (!clockEl) return;
+      const now = new Date();
+      clockEl.textContent = now.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
+    function applySettingsToUI() {
+      const dateInput = document.getElementById('trackerDateInput');
+      if (dateInput) dateInput.value = settings.activeDate || getLocalTodayISO();
+
+      const mInput = document.getElementById('monthlyGoalInput');
+      if (mInput) mInput.value = settings.monthlyGoal ?? 100000;
+
+      const dInput = document.getElementById('dailyGoalInput');
+      if (dInput) dInput.value = settings.dailyGoal ?? 5000;
+
+      const goalSec = document.getElementById('goalDashboardSection');
+      const toggleBtn = document.getElementById('toggleGoalCardsBtn');
+      const toggleKnob = document.getElementById('toggleGoalCardsKnob');
+      const showGoals = settings.showGoalCards !== false;
+
+      if (goalSec) goalSec.classList.toggle('hidden', !showGoals);
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-checked', String(showGoals));
+        toggleBtn.classList.toggle('bg-[#1E3A5F]', showGoals);
+        toggleBtn.classList.toggle('bg-slate-300', !showGoals);
+      }
+      if (toggleKnob) {
+        toggleKnob.classList.toggle('translate-x-5', showGoals);
+        toggleKnob.classList.toggle('translate-x-0', !showGoals);
+      }
+
+      const tasksBanner = document.getElementById('upcomingTasksBanner');
+      if (tasksBanner) {
+        tasksBanner.classList.toggle('hidden', settings.showQuickTasksBanner === false);
+      }
+    }
+
+    function handleTrackerDateChange(newDate) {
+      if (!newDate) return;
+      settings.activeDate = newDate;
+      selectedCalendarDate = newDate;
+      const [y, m] = newDate.split('-').map(Number);
+      if (y && m) {
+        calendarViewYear = y;
+        calendarViewMonth = m - 1;
+      }
+      saveToStorage();
+      renderAll();
+      showToast(`Active tracker date set to ${newDate}.`, 'info');
+    }
+
+    function setTodayToCurrentDate() {
+      const today = getLocalTodayISO();
+      settings.activeDate = today;
+      selectedCalendarDate = today;
+      const now = new Date();
+      calendarViewYear = now.getFullYear();
+      calendarViewMonth = now.getMonth();
+      saveToStorage();
+      applySettingsToUI();
+      renderAll();
+      showToast(`Tracker synced to today (${today}).`, 'success');
+    }
+
+    function updateGoalTargets() {
+      const mVal = parseFloat(document.getElementById('monthlyGoalInput').value);
+      const dVal = parseFloat(document.getElementById('dailyGoalInput').value);
+      if (!Number.isNaN(mVal) && mVal >= 0) settings.monthlyGoal = mVal;
+      if (!Number.isNaN(dVal) && dVal >= 0) settings.dailyGoal = dVal;
+      saveToStorage();
+      updateDashboardMetrics();
+      showToast('Updated sales goal targets.', 'success');
+    }
+
+    function toggleGoalCards() {
+      settings.showGoalCards = !(settings.showGoalCards !== false);
+      saveToStorage();
+      applySettingsToUI();
+    }
+
+    function toggleUpcomingTasksBanner() {
+      settings.showQuickTasksBanner = !(settings.showQuickTasksBanner !== false);
+      saveToStorage();
+      applySettingsToUI();
+    }
+
+    function updateDashboardMetrics() {
+      const activeDate = settings.activeDate || getLocalTodayISO();
+      const activeMonthPrefix = activeDate.slice(0, 7);
+
+      const dailyLabel = document.getElementById('dailyDateLabel');
+      if (dailyLabel) dailyLabel.textContent = `Selected Date: ${activeDate}`;
+
+      const monthlyLabel = document.getElementById('monthlyPeriodLabel');
+      if (monthlyLabel) monthlyLabel.textContent = `Month: ${activeMonthPrefix} (Paid in Full ✓)`;
+
       // Filter valid (non-cancelled) orders
       const activeOrders = orders.filter(o => o.status !== 'Cancelled');
       const paidOrders = activeOrders.filter(o => o.paidInFull);
 
-      // Monthly completed sales (Subtotal + Delivery + Protection Plan, Paid in Full, excluding Tax)
+      // Monthly completed sales (Subtotal + Delivery + Protection Plan, Paid in Full, excluding Tax, respecting 50% Split)
       const mtdCompleted = paidOrders
         .filter(o => (o.orderDate || '').startsWith(activeMonthPrefix))
-        .reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
+        .reduce((sum, o) => sum + getOrderCreditedTotal(o), 0);
 
-      // Daily completed sales (Subtotal + Delivery + Protection Plan, Paid in Full, excluding Tax)
+      // Daily completed sales
       const dailyOrdersList = paidOrders.filter(o => o.orderDate === activeDate);
-      const dailyCompleted = dailyOrdersList.reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
-
-      // Monthly Goal UI
-      const mTarget = settings.monthlyGoal || 100000;
-      const mPct = mTarget > 0 ? (mtdCompleted / mTarget) * 100 : 0;
-      const mRemaining = Math.max(0, mTarget - mtdCompleted);
-
-      document.getElementById('mtdSalesDisplay').textContent = formatCurrency(mtdCompleted);
-      document.getElementById('monthlyPctBadge').textContent = `${mPct.toFixed(1)}%`;
-      document.getElementById('monthlyProgressBar').style.width = `${Math.min(100, mPct)}%`;
-      document.getElementById('monthlyRemainingText').textContent =
-        mRemaining === 0 ? 'Monthly goal achieved!' : `${formatCurrency(mRemaining)} remaining to target`;
-
-      // Daily Goal UI
-      const dTarget = settings.dailyGoal || 5000;
-      const dPct = dTarget > 0 ? (dailyCompleted / dTarget) * 100 : 0;
-      const dRemaining = Math.max(0, dTarget - dailyCompleted);
-
-      document.getElementById('dailySalesDisplay').textContent = formatCurrency(dailyCompleted);
-      document.getElementById('dailyOrdersCountLabel').textContent = `(${dailyOrdersList.length} completed order${dailyOrdersList.length === 1 ? '' : 's'})`;
-      document.getElementById('dailyPctBadge').textContent = `${dPct.toFixed(1)}%`;
-      document.getElementById('dailyProgressBar').style.width = `${Math.min(100, dPct)}%`;
-      document.getElementById('dailyRemainingText').textContent =
-        dRemaining === 0 ? 'Daily goal crushed!' : `${formatCurrency(dRemaining)} remaining today`;
-
-      // Overall KPI Cards (Goal Volume, Delivery $, Protection $, Tax $)
-      const totalOrdersCount = activeOrders.length;
-      const totalGoalRevenue = activeOrders.reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
-      const totalGrandRevenue = activeOrders.reduce((sum, o) => sum + getOrderGrandTotal(o), 0);
-      const totalDeliveryDollars = activeOrders.reduce((sum, o) => sum + getOrderDelivery(o), 0);
-      const paidDeliveryDollars = paidOrders.reduce((sum, o) => sum + getOrderDelivery(o), 0);
-      const totalProtectionDollars = activeOrders.reduce((sum, o) => sum + getOrderProtection(o), 0);
-      const ordersWithProtection = activeOrders.filter(o => getOrderProtection(o) > 0).length;
-      const protectionAttachPct = totalOrdersCount > 0 ? ((ordersWithProtection / totalOrdersCount) * 100).toFixed(0) : '0';
-      const totalTaxCollected = activeOrders.reduce((sum, o) => sum + getOrderTax(o), 0);
-      const avgOrder = totalOrdersCount > 0 ? totalGoalRevenue / totalOrdersCount : 0;
-
-      const activeLeadsList = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
-      const pipelineValue = activeLeadsList.reduce((sum, l) => sum + (Number(l.budgetAmount) || 0), 0);
-      const conversionsCount = pipeline.filter(l => l.status === 'Converted').length;
-
-      document.getElementById('kpiTotalOrders').textContent = totalOrdersCount;
-      document.getElementById('kpiPaidOrdersSub').textContent = `${paidOrders.length} paid in full (✓)`;
-      document.getElementById('kpiGoalRevenue').textContent = formatCurrency(totalGoalRevenue);
-      document.getElementById('kpiGrandTotalSub').textContent = `Grand: ${formatCurrency(totalGrandRevenue)}`;
-      document.getElementById('kpiDeliveryTotal').textContent = formatCurrency(totalDeliveryDollars);
-      document.getElementById('kpiDeliveryPaidSub').textContent = `${formatCurrency(paidDeliveryDollars)} paid`;
-      document.getElementById('kpiProtectionTotal').textContent = formatCurrency(totalProtectionDollars);
-      document.getElementById('kpiProtectionAttachSub').textContent = `${protectionAttachPct}% attach (${ordersWithProtection}/${totalOrdersCount})`;
-      document.getElementById('kpiTaxTotal').textContent = formatCurrency(totalTaxCollected);
-      document.getElementById('kpiAvgOrder').textContent = formatCurrency(avgOrder);
-      document.getElementById('kpiActiveLeads').textContent = activeLeadsList.length;
-      document.getElementById('kpiPipelineSub').textContent = `${formatCurrency(pipelineValue)} pipeline`;
-      document.getElementById('kpiConversions').textContent = conversionsCount;
-
-      // Tab badges & task header counts
-      document.getElementById('tabOrdersBadge').textContent = orders.length;
-      document.getElementById('tabPipelineBadge').textContent = pipeline.length;
-
-      const scheduledCount = orders.filter(o => o.status !== 'Cancelled' && extractDeliveryDate(o.deliveryDate)).length;
-      document.getElementById('tabCalendarBadge').textContent = scheduledCount;
-
-      const openTasksCount = tasks.filter(t => !t.completed).length;
-      document.getElementById('tabTasksBadge').textContent = openTasksCount;
-      document.getElementById('headerTasksCountBadge').textContent = openTasksCount;
-      document.getElementById('bannerOpenCountText').textContent = `${openTasksCount} open`;
-    }
-
-    // =========================================================================
-    // TABS NAVIGATION
-    // =========================================================================
-    function switchTab(tabName) {
-      currentTab = tabName;
-      const tabConfigs = [
-        { key: 'orders', panelId: 'ordersTabPanel', btnId: 'tabBtnOrders', badgeId: 'tabOrdersBadge', activeBadgeBg: 'bg-[#1E3A5F]' },
-        { key: 'pipeline', panelId: 'pipelineTabPanel', btnId: 'tabBtnPipeline', badgeId: 'tabPipelineBadge', activeBadgeBg: 'bg-[#2B547E]' },
-        { key: 'calendar', panelId: 'calendarTabPanel', btnId: 'tabBtnCalendar', badgeId: 'tabCalendarBadge', activeBadgeBg: 'bg-[#1E3A5F]' },
-        { key: 'tasks', panelId: 'tasksTabPanel', btnId: 'tabBtnTasks', badgeId: 'tabTasksBadge', activeBadgeBg: 'bg-amber-600' }
-      ];
-
-      tabConfigs.forEach(cfg => {
-        const panel = document.getElementById(cfg.panelId);
-        const btn = document.getElementById(cfg.btnId);
-        const badge = document.getElementById(cfg.badgeId);
-        if (cfg.key === tabName) {
-          panel.classList.remove('hidden');
-          btn.className = 'tab-active py-4 px-1 text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition';
-          badge.className = `ml-1 px-2 py-0.5 text-xs rounded-full ${cfg.activeBadgeBg} text-white font-semibold`;
-        } else {
-          panel.classList.add('hidden');
-          btn.className = 'tab-inactive py-4 px-1 text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition';
-          badge.className = 'ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-200 text-slate-700 font-semibold';
-        }
-      });
-
-      if (tabName === 'calendar') renderCalendarTab();
-      if (tabName === 'tasks') renderTasksTab();
-    }
-
-    // =========================================================================
-    // TAB 1: SALES ORDERS RENDERING, SORTING & ACTIONS
-    // =========================================================================
-    function sortOrders(key) {
-      if (sortState.key === key) {
-        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
-      } else {
-        sortState.key = key;
-        sortState.dir = key === 'orderDate' || key === 'totalCost' ? 'desc' : 'asc';
-      }
-      renderOrdersTable();
-    }
-
-    function getStatusBadgeClasses(status) {
-      switch (status) {
-        case 'Delivered':
-          return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        case 'Confirmed':
-          return 'bg-blue-50 text-blue-700 border-blue-200';
-        case 'Scheduled':
-          return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        case 'Pending':
-          return 'bg-amber-50 text-amber-700 border-amber-200';
-        case 'Cancelled':
-          return 'bg-rose-50 text-rose-700 border-rose-200';
-        default:
-          return 'bg-slate-100 text-slate-700 border-slate-200';
-      }
-    }
-
-    function renderOrdersTable() {
-      const tbody = document.getElementById('ordersTableBody');
-      const emptyState = document.getElementById('ordersEmptyState');
-      const query = (document.getElementById('orderSearchInput').value || '').toLowerCase().trim();
-      const statusFilter = document.getElementById('orderStatusFilter').value;
-      const paymentFilter = document.getElementById('orderPaymentFilter').value;
-
-      let filtered = orders.filter(o => {
-        if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
-        if (paymentFilter === 'PAID' && !o.paidInFull) return false;
-        if (paymentFilter === 'DUE' && o.paidInFull) return false;
-
-        if (!query) return true;
-        const haystack = [
-          o.orderNumber,
-          o.orderDate,
-          o.deliveryDate,
-          o.customerName,
-          o.phone,
-          o.email,
-          o.address,
-          o.itemsPurchased,
+      const dailyCompleted = dailyOrdersList.reduce((sum, o) => sum + getOrderCreditedTotal(o), 0);
           o.status
         ].join(' ').toLowerCase();
         return haystack.includes(query);
@@ -2257,12 +2257,20 @@
       const delivery = parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0;
       const protection = parseFloat(document.getElementById('orderProtectionInput').value) || 0;
       const tax = parseFloat(document.getElementById('orderTaxInput').value) || 0;
+      const isSplit = Boolean(document.getElementById('orderSplitCheckbox')?.checked);
 
       const goalEligible = sub + delivery + protection;
       const grandTotal = goalEligible + tax;
 
       document.getElementById('orderGoalEligibleInput').value = goalEligible.toFixed(2);
       document.getElementById('orderTotalInput').value = grandTotal.toFixed(2);
+
+      const splitBox = document.getElementById('orderSplitPreviewBox');
+      const splitAmt = document.getElementById('orderSplitCreditAmount');
+      if (splitBox && splitAmt) {
+        splitBox.classList.toggle('hidden', !isSplit);
+        splitAmt.textContent = formatCurrency(goalEligible * 0.5);
+      }
     }
 
     function openOrderModal(orderId = null, prefillLead = null) {
@@ -2290,6 +2298,7 @@
         document.getElementById('orderDeliveryFeeInput').value = getOrderDelivery(existing);
         document.getElementById('orderProtectionInput').value = getOrderProtection(existing);
         document.getElementById('orderTaxInput').value = getOrderTax(existing);
+        document.getElementById('orderSplitCheckbox').checked = Boolean(existing.isSplit);
         recalcOrderTotal();
         document.getElementById('orderStatusInput').value = existing.status;
         document.getElementById('orderPaidCheckbox').checked = Boolean(existing.paidInFull);
@@ -2311,6 +2320,7 @@
         document.getElementById('orderDeliveryFeeInput').value = '0.00';
         document.getElementById('orderProtectionInput').value = '0.00';
         document.getElementById('orderTaxInput').value = '0.00';
+        document.getElementById('orderSplitCheckbox').checked = false;
         recalcOrderTotal();
         document.getElementById('orderStatusInput').value = 'Confirmed';
         document.getElementById('orderPaidCheckbox').checked = true;
@@ -2320,8 +2330,10 @@
         document.getElementById('orderDateInput').value = activeDate;
         document.getElementById('orderStatusInput').value = 'Confirmed';
         document.getElementById('orderPaidCheckbox').checked = true;
+        document.getElementById('orderSplitCheckbox').checked = false;
         document.getElementById('orderGoalEligibleInput').value = '0.00';
         document.getElementById('orderTotalInput').value = '0.00';
+        recalcOrderTotal();
       }
 
       modal.classList.remove('hidden');
@@ -2340,6 +2352,7 @@
       const deliveryFee = parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0;
       const protectionPlan = parseFloat(document.getElementById('orderProtectionInput').value) || 0;
       const taxAmount = parseFloat(document.getElementById('orderTaxInput').value) || 0;
+      const isSplit = Boolean(document.getElementById('orderSplitCheckbox')?.checked);
 
       const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan).toFixed(2));
       const totalCost = Number((goalEligibleCost + taxAmount).toFixed(2));
@@ -2360,6 +2373,7 @@
         taxAmount,
         goalEligibleCost,
         totalCost,
+        isSplit,
         status: document.getElementById('orderStatusInput').value,
         paidInFull: document.getElementById('orderPaidCheckbox').checked
       };

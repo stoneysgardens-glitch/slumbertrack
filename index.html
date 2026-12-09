@@ -1866,6 +1866,467 @@ BALANCE DUE: $0.00`;
       pushStateToFirestore(false);
     }
 
+    // =========================================================================
+    // CLOUD SYNC, AUTHENTICATION & JSON BACKUP MANAGER
+    // =========================================================================
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbCurrentUser = null;
+    let fbUnsubscribeDoc = null;
+    let fbSuppressRemoteWrite = false;
+    let emailAuthMode = 'login';
+    let pendingCloudSnapshot = null;
+
+    function getCustomFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.apiKey && parsed.projectId) {
+          return parsed;
+        }
+      } catch (err) {
+        console.warn('Invalid custom Firebase config in storage:', err);
+      }
+      return null;
+    }
+
+    function updateCloudSyncHeaderUI(state, detailText = '') {
+      const btn = document.getElementById('cloudSyncHeaderBtn');
+      const dot = document.getElementById('cloudSyncStatusDot');
+      const icon = document.getElementById('cloudSyncStatusIcon');
+      const text = document.getElementById('cloudSyncStatusText');
+      const wsDot = document.getElementById('workspaceSyncDot');
+      const wsLabel = document.getElementById('workspaceSyncLabel');
+
+      const modalIcon = document.getElementById('cloudModalBadgeIcon');
+      const modalTitle = document.getElementById('cloudModalAccountTitle');
+      const modalSub = document.getElementById('cloudModalAccountSub');
+      const signedInActions = document.getElementById('cloudSignedInActions');
+      const signInPanel = document.getElementById('cloudSignInPanel');
+
+      if (!btn || !dot || !icon || !text) return;
+
+      if (state === 'synced') {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/40 text-emerald-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        icon.className = 'fa-solid fa-cloud-check';
+        text.textContent = detailText || 'Cloud Synced';
+        if (wsDot) wsDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+        if (wsLabel) wsLabel.textContent = 'Synced live to Cloud & Local cache';
+
+        if (modalIcon) {
+          modalIcon.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+          modalIcon.innerHTML = '<i class="fa-solid fa-cloud-check text-lg"></i>';
+        }
+        if (modalTitle) modalTitle.textContent = fbCurrentUser && !fbCurrentUser.isAnonymous
+          ? `Connected: ${fbCurrentUser.email || fbCurrentUser.displayName || 'Cloud Account'}`
+          : 'Connected: Quick Cloud Session';
+        if (modalSub) modalSub.textContent = 'Your orders, pipeline, tasks & goals sync automatically across devices.';
+        if (signedInActions) signedInActions.classList.remove('hidden');
+        if (signInPanel) signInPanel.classList.add('hidden');
+      } else if (state === 'syncing') {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-300/40 text-sky-100 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-sky-300 animate-ping shrink-0';
+        icon.className = 'fa-solid fa-cloud-arrow-up';
+        text.textContent = detailText || 'Syncing...';
+        if (wsLabel) wsLabel.textContent = 'Syncing changes to Cloud...';
+      } else if (state === 'unconfigured') {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        icon.className = 'fa-solid fa-cloud';
+        text.textContent = 'Local Backup & Cloud Setup';
+        if (wsDot) wsDot.className = 'inline-block w-2 h-2 rounded-full bg-amber-500';
+        if (wsLabel) wsLabel.textContent = 'Saved locally • Open Cloud & Backup for Firebase or JSON export';
+
+        if (modalIcon) {
+          modalIcon.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+          modalIcon.innerHTML = '<i class="fa-solid fa-hard-drive text-lg"></i>';
+        }
+        if (modalTitle) modalTitle.textContent = 'Local Browser Mode (Data Safe on This Device)';
+        if (modalSub) modalSub.textContent = 'Download a full JSON backup anytime, or paste a Firebase config below to enable live cloud sync.';
+        if (signedInActions) signedInActions.classList.add('hidden');
+        if (signInPanel) signInPanel.classList.remove('hidden');
+      } else {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        icon.className = 'fa-solid fa-cloud';
+        text.textContent = detailText || 'Local Mode — Sign in to Sync';
+        if (wsDot) wsDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+        if (wsLabel) wsLabel.textContent = 'Auto-saved to browser storage';
+
+        if (modalIcon) {
+          modalIcon.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+          modalIcon.innerHTML = '<i class="fa-solid fa-cloud text-lg"></i>';
+        }
+        if (modalTitle) modalTitle.textContent = 'Signed Out (Local Browser Mode)';
+        if (modalSub) modalSub.textContent = 'Sign in with Google, Email, or Quick Cloud Session to sync across devices.';
+        if (signedInActions) signedInActions.classList.add('hidden');
+        if (signInPanel) signInPanel.classList.remove('hidden');
+      }
+    }
+
+    function openCloudSyncModal() {
+      const cfg = getCustomFirebaseConfig();
+      const inputEl = document.getElementById('customFirebaseConfigInput');
+      const tagEl = document.getElementById('firebaseConfigStatusTag');
+      if (inputEl && cfg) {
+        inputEl.value = JSON.stringify(cfg, null, 2);
+      }
+      if (tagEl) {
+        if (fbDb) {
+          tagEl.textContent = 'Connected';
+          tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+        } else {
+          tagEl.textContent = 'Local / Config Needed';
+          tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+        }
+      }
+      document.getElementById('cloudSyncModal').classList.remove('hidden');
+    }
+
+    function closeCloudSyncModal() {
+      document.getElementById('cloudSyncModal').classList.add('hidden');
+      document.getElementById('cloudMigrationPrompt')?.classList.add('hidden');
+      pendingCloudSnapshot = null;
+    }
+
+    function setEmailAuthMode(mode) {
+      emailAuthMode = mode;
+    }
+
+    function initFirebaseSync() {
+      const cfg = getCustomFirebaseConfig();
+      if (!cfg || typeof firebase === 'undefined') {
+        updateCloudSyncHeaderUI('unconfigured', 'Local & Backup Ready');
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          fbApp = firebase.initializeApp(cfg);
+        } else {
+          fbApp = firebase.app();
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        try {
+          fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        } catch (_) {}
+
+        fbAuth.onAuthStateChanged(async (user) => {
+          fbCurrentUser = user || null;
+          if (fbUnsubscribeDoc) {
+            fbUnsubscribeDoc();
+            fbUnsubscribeDoc = null;
+          }
+
+          if (!user) {
+            updateCloudSyncHeaderUI('signed_out', 'Sign in to Sync');
+            return;
+          }
+
+          updateCloudSyncHeaderUI('syncing', 'Connecting...');
+          attachFirestoreUserListener(user.uid);
+        });
+      } catch (err) {
+        console.error('Firebase initialization failed:', err);
+        updateCloudSyncHeaderUI('unconfigured', 'Config Error');
+        showToast(`Firebase setup error: ${err.message}`, 'warning');
+      }
+    }
+
+    function attachFirestoreUserListener(uid) {
+      if (!fbDb || !uid) return;
+      const docRef = fbDb.collection('slumberland_trackers').doc(uid);
+
+      docRef.get().then((docSnap) => {
+        const hasLocalData = (orders.length + pipeline.length + tasks.length) > 0;
+        if (!docSnap.exists) {
+          // Brand-new cloud profile: immediately push existing local data so nothing is lost
+          pushStateToFirestore(true);
+          updateCloudSyncHeaderUI('synced', 'Cloud Synced');
+        } else {
+          const remoteData = docSnap.data() || {};
+          const remoteOrders = Array.isArray(remoteData.orders) ? remoteData.orders : [];
+          const remotePipeline = Array.isArray(remoteData.pipeline) ? remoteData.pipeline : [];
+          const remoteTasks = Array.isArray(remoteData.tasks) ? remoteData.tasks : [];
+          const remoteCount = remoteOrders.length + remotePipeline.length + remoteTasks.length;
+
+          if (hasLocalData && remoteCount > 0) {
+            // Check if local and remote already match by count/IDs
+            const localIds = new Set([...orders.map(x => x.id), ...pipeline.map(x => x.id), ...tasks.map(x => x.id)]);
+            const remoteIds = new Set([...remoteOrders.map(x => x.id), ...remotePipeline.map(x => x.id), ...remoteTasks.map(x => x.id)]);
+            const isSameSet = localIds.size === remoteIds.size && [...localIds].every(id => remoteIds.has(id));
+
+            if (!isSameSet) {
+              pendingCloudSnapshot = remoteData;
+              const promptEl = document.getElementById('cloudMigrationPrompt');
+              const msgEl = document.getElementById('cloudMigrationMessage');
+              if (promptEl && msgEl) {
+                msgEl.textContent = `This device has ${orders.length} orders, ${pipeline.length} leads & ${tasks.length} tasks, while your cloud account has ${remoteOrders.length} orders, ${remotePipeline.length} leads & ${remoteTasks.length} tasks.`;
+                promptEl.classList.remove('hidden');
+                openCloudSyncModal();
+              }
+            } else {
+              applyCloudSnapshot(remoteData);
+            }
+          } else if (remoteCount > 0 && !hasLocalData) {
+            applyCloudSnapshot(remoteData);
+          } else {
+            pushStateToFirestore(true);
+          }
+          updateCloudSyncHeaderUI('synced', 'Cloud Synced');
+        }
+
+        // Subscribe to real-time updates across devices
+        fbUnsubscribeDoc = docRef.onSnapshot((snap) => {
+          if (!snap.exists || fbSuppressRemoteWrite) return;
+          const liveData = snap.data() || {};
+          if (pendingCloudSnapshot) return;
+          applyCloudSnapshot(liveData, true);
+          updateCloudSyncHeaderUI('synced', 'Cloud Synced');
+        }, (err) => {
+          console.error('Firestore listener error:', err);
+        });
+      }).catch((err) => {
+        console.error('Firestore initial read error:', err);
+        updateCloudSyncHeaderUI('signed_out', 'Sync Retry Needed');
+        showToast(`Cloud sync error: ${err.message}`, 'warning');
+      });
+    }
+
+    function applyCloudSnapshot(data, silent = false) {
+      if (!data) return;
+      fbSuppressRemoteWrite = true;
+      try {
+        if (Array.isArray(data.orders)) orders = data.orders;
+        if (Array.isArray(data.pipeline)) pipeline = data.pipeline;
+        if (Array.isArray(data.tasks)) tasks = data.tasks;
+        if (data.settings && typeof data.settings === 'object') {
+          settings = { ...getDefaultSettings(), ...data.settings };
+        }
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+        localStorage.setItem(STORAGE_KEYS.PIPELINE, JSON.stringify(pipeline));
+        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        applySettingsToUI();
+        renderAll();
+        if (!silent) {
+          showToast('Loaded tracker records from Cloud.', 'success');
+        }
+      } finally {
+        setTimeout(() => { fbSuppressRemoteWrite = false; }, 150);
+      }
+    }
+
+    function resolveCloudMigration(mode) {
+      const snap = pendingCloudSnapshot;
+      pendingCloudSnapshot = null;
+      document.getElementById('cloudMigrationPrompt')?.classList.add('hidden');
+
+      if (!snap) {
+        pushStateToFirestore(true);
+        return;
+      }
+
+      if (mode === 'UPLOAD_LOCAL') {
+        pushStateToFirestore(true);
+        showToast('Uploaded this device’s data to your Cloud account.', 'success');
+      } else if (mode === 'USE_CLOUD') {
+        applyCloudSnapshot(snap);
+      } else if (mode === 'MERGE_BOTH') {
+        const mergeById = (localArr, cloudArr) => {
+          const map = new Map();
+          (Array.isArray(cloudArr) ? cloudArr : []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+          (Array.isArray(localArr) ? localArr : []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+          return Array.from(map.values());
+        };
+        orders = mergeById(orders, snap.orders);
+        pipeline = mergeById(pipeline, snap.pipeline);
+        tasks = mergeById(tasks, snap.tasks);
+        settings = { ...(snap.settings || {}), ...settings };
+        saveToStorage();
+        pushStateToFirestore(true);
+        applySettingsToUI();
+        renderAll();
+        showToast('Merged local and cloud records safely.', 'success');
+      }
+    }
+
+    function pushStateToFirestore(showFeedback = false) {
+      if (!fbDb || !fbCurrentUser || fbSuppressRemoteWrite) return;
+      if (showFeedback) updateCloudSyncHeaderUI('syncing', 'Syncing...');
+
+      const docRef = fbDb.collection('slumberland_trackers').doc(fbCurrentUser.uid);
+      docRef.set({
+        orders,
+        pipeline,
+        tasks,
+        settings,
+        associate: 'Tyler Steele',
+        store: 'Store #02 – Fridley, MN',
+        updatedAt: new Date().toISOString()
+      }, { merge: true }).then(() => {
+        updateCloudSyncHeaderUI('synced', 'Cloud Synced');
+        if (showFeedback) showToast('Synced all records to Cloud.', 'success');
+      }).catch((err) => {
+        console.error('Firestore write failed:', err);
+        if (showFeedback) showToast(`Cloud sync failed: ${err.message}`, 'warning');
+      });
+    }
+
+    function forcePushLocalToCloud() {
+      if (!fbDb || !fbCurrentUser) {
+        showToast('Sign in first to push data to Cloud.', 'info');
+        return;
+      }
+      pushStateToFirestore(true);
+    }
+
+    function ensureFirebaseReadyForAuth() {
+      if (!fbAuth) {
+        showToast('Add your Firebase project config under Custom Firebase Project Configuration first (or download a JSON backup below).', 'warning');
+        return false;
+      }
+      return true;
+    }
+
+    function signInWithGoogle() {
+      if (!ensureFirebaseReadyForAuth()) return;
+      const provider = new firebase.auth.GoogleAuthProvider();
+      fbAuth.signInWithPopup(provider).catch((err) => {
+        console.error('Google sign-in error:', err);
+        showToast(`Google sign-in error: ${err.message}`, 'warning');
+      });
+    }
+
+    function signInAnonymouslyQuick() {
+      if (!ensureFirebaseReadyForAuth()) return;
+      fbAuth.signInAnonymously().catch((err) => {
+        console.error('Anonymous sign-in error:', err);
+        showToast(`Could not start cloud session: ${err.message}`, 'warning');
+      });
+    }
+
+    function handleEmailPasswordAuth(e) {
+      e.preventDefault();
+      if (!ensureFirebaseReadyForAuth()) return;
+      const email = document.getElementById('cloudAuthEmail').value.trim();
+      const password = document.getElementById('cloudAuthPassword').value;
+      if (!email || !password) return;
+
+      const actionPromise = emailAuthMode === 'register'
+        ? fbAuth.createUserWithEmailAndPassword(email, password)
+        : fbAuth.signInWithEmailAndPassword(email, password);
+
+      actionPromise.catch((err) => {
+        console.error('Email auth error:', err);
+        showToast(`Authentication error: ${err.message}`, 'warning');
+      });
+    }
+
+    function signOutCloud() {
+      if (!fbAuth) return;
+      // Save locally before signing out so zero data is lost
+      saveToStorage();
+      fbAuth.signOut().then(() => {
+        updateCloudSyncHeaderUI('signed_out', 'Sign in to Sync');
+        showToast('Signed out of Cloud. Your local data remains safely saved on this device.', 'info');
+      });
+    }
+
+    function saveCustomFirebaseConfig() {
+      const raw = document.getElementById('customFirebaseConfigInput').value.trim();
+      if (!raw) {
+        showToast('Please paste a valid Firebase config JSON object.', 'warning');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          throw new Error('Config must include at least apiKey and projectId.');
+        }
+        localStorage.setItem(STORAGE_KEYS.FIREBASE_CONFIG, JSON.stringify(parsed));
+        showToast('Saved Firebase configuration. Reconnecting...', 'success');
+        initFirebaseSync();
+        openCloudSyncModal();
+      } catch (err) {
+        showToast(`Invalid Firebase JSON: ${err.message}`, 'warning');
+      }
+    }
+
+    function clearCustomFirebaseConfig() {
+      localStorage.removeItem(STORAGE_KEYS.FIREBASE_CONFIG);
+      document.getElementById('customFirebaseConfigInput').value = '';
+      fbAuth = null;
+      fbDb = null;
+      fbCurrentUser = null;
+      updateCloudSyncHeaderUI('unconfigured', 'Local & Backup Ready');
+      showToast('Cleared custom Firebase config.', 'info');
+    }
+
+    function downloadFullJSONBackup() {
+      const backupPayload = {
+        app: 'Slumberland Sales & Pipeline Tracker',
+        store: 'Store #02 – Fridley, MN',
+        associate: 'Tyler Steele',
+        exportedAt: new Date().toISOString(),
+        settings,
+        orders,
+        pipeline,
+        tasks
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Slumberland_Store02_Full_Backup_${settings.activeDate || getLocalTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded full JSON backup with all orders, leads, tasks & goals.', 'success');
+    }
+
+    function handleJSONBackupRestore(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || ''));
+          if (!parsed || (!Array.isArray(parsed.orders) && !Array.isArray(parsed.pipeline))) {
+            throw new Error('File does not contain valid tracker backup data.');
+          }
+          openConfirmModal(
+            'Restore Tracker Backup',
+            `Restore ${parsed.orders?.length || 0} orders, ${parsed.pipeline?.length || 0} pipeline leads, and ${parsed.tasks?.length || 0} tasks from "${file.name}"?`,
+            () => {
+              if (Array.isArray(parsed.orders)) orders = parsed.orders;
+              if (Array.isArray(parsed.pipeline)) pipeline = parsed.pipeline;
+              if (Array.isArray(parsed.tasks)) tasks = parsed.tasks;
+              if (parsed.settings && typeof parsed.settings === 'object') {
+                settings = { ...getDefaultSettings(), ...parsed.settings };
+              }
+              saveToStorage();
+              applySettingsToUI();
+              renderAll();
+              closeConfirmModal();
+              closeCloudSyncModal();
+              showToast(`Restored backup from ${file.name}!`, 'success');
+            }
+          );
+        } catch (err) {
+          showToast(`Could not restore backup: ${err.message}`, 'warning');
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function clearAllWorkspaceData() {
       const todayStr = getLocalTodayISO();
       orders = [];

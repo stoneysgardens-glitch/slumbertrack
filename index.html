@@ -744,6 +744,238 @@
     </div>
   </footer>
 
+  <!-- MODAL 1: ADD / EDIT SALES ORDER -->
+  <div id="orderModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden my-auto animate-fade">
+      <div class="bg-[#1E3A5F] text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-file-invoice-dollar text-emerald-400 text-lg"></i>
+          <div>
+            <h3 id="orderModalTitle" class="text-base font-bold">Add Sales Order</h3>
+            <p class="text-xs text-slate-300">Goal credit includes Subtotal + Delivery + Protection (excludes Tax).</p>
+          </div>
+        </div>
+        <button onclick="closeOrderModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="orderForm" onsubmit="saveOrderForm(event)" class="p-6 space-y-4 max-h-[84vh] overflow-y-auto">
+        <input type="hidden" id="orderEditId" />
+        <input type="hidden" id="orderFromLeadId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Order Number <span class="text-rose-500">*</span></label>
+            <input type="text" id="orderNumberInput" required oninput="handleOrderNumberAutoDate(this.value)" placeholder="e.g. 1209602AB12" class="w-full px-3 py-2 text-sm font-mono uppercase bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Order Date <span class="text-rose-500">*</span></label>
+            <input type="date" id="orderDateInput" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Date / Method</label>
+            <input type="text" id="deliveryDateInput" placeholder="YYYY-MM-DD or Will Call / When In" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Name <span class="text-rose-500">*</span></label>
+            <input type="text" id="orderCustomerInput" required placeholder="Full customer name" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
+            <input type="text" id="orderPhoneInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+            <input type="text" id="orderEmailInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Address</label>
+            <input type="text" id="orderAddressInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Items Purchased <span class="text-rose-500">*</span></label>
+          <textarea id="orderItemsInput" rows="2" required placeholder="e.g. Franklin Aire Reclining Sofa, SlumberCare 5-Yr Protection..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none"></textarea>
+        </div>
+
+        <!-- Financial Breakdown -->
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Merchandise Subtotal ($)</label>
+              <input type="number" id="orderSubtotalInput" step="0.01" min="0" value="0.00" oninput="recalcOrderTotal()" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-blue-800 mb-1">Delivery Fee ($)</label>
+              <input type="number" id="orderDeliveryFeeInput" step="0.01" min="0" value="0.00" oninput="recalcOrderTotal()" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-blue-200 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-800 mb-1">Protection Plan ($)</label>
+              <input type="number" id="orderProtectionInput" step="0.01" min="0" value="0.00" oninput="recalcOrderTotal()" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-emerald-200 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">Sales Tax ($)</label>
+              <input type="number" id="orderTaxInput" step="0.01" min="0" value="0.00" oninput="recalcOrderTotal()" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+            <div>
+              <label class="block text-[11px] font-bold text-[#1E3A5F] mb-1">Goal-Eligible Volume (Excl. Tax)</label>
+              <input type="text" id="orderGoalEligibleInput" readonly value="0.00" class="w-full px-3 py-2 text-sm font-extrabold text-[#1E3A5F] bg-blue-50/70 border border-blue-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-800 mb-1">Invoice Grand Total ($)</label>
+              <input type="text" id="orderTotalInput" readonly value="0.00" class="w-full px-3 py-2 text-sm font-extrabold text-slate-900 bg-white border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Order Status</label>
+            <select id="orderStatusInput" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none">
+              <option value="Confirmed">Confirmed</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Pending">Pending</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="pt-4 sm:pt-5">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl w-full">
+              <input type="checkbox" id="orderPaidCheckbox" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer" />
+              <span class="text-xs font-bold text-emerald-900">Paid in Full ✓</span>
+            </label>
+          </div>
+          <div class="pt-4 sm:pt-5">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-purple-50 border border-purple-200 px-3 py-2 rounded-xl w-full">
+              <input type="checkbox" id="orderSplitCheckbox" onchange="recalcOrderTotal()" class="w-4 h-4 text-purple-600 rounded border-slate-300 cursor-pointer" />
+              <span class="text-xs font-bold text-purple-900">50/50 Split Sale</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="orderSplitPreviewBox" class="hidden rounded-xl bg-purple-50 border border-purple-200 px-3.5 py-2 text-xs text-purple-900 font-semibold">
+          50% Associate Split Credit Applied: <strong id="orderSplitCreditAmount">$0.00</strong> toward your daily/monthly goal.
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+          <button type="button" onclick="closeOrderModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="button" onclick="saveOrderAndAddAnother()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-[#1E3A5F] border border-slate-300 transition cursor-pointer">
+            Save & Add Another
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+            <i class="fa-solid fa-check mr-1.5"></i> Save Sales Order
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 8: UPLOAD INVOICE (IMAGE OCR / PDF EXTRACTION) -->
+  <div id="invoiceUploadModal" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden my-auto animate-fade">
+      <div class="bg-teal-700 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-file-arrow-up text-emerald-300 text-lg"></i>
+          <div>
+            <h3 class="text-base font-bold">Upload Invoice — Auto-Extract Order Details</h3>
+            <p class="text-xs text-teal-100">Drop a Slumberland invoice PDF or photo/screenshot to parse totals automatically.</p>
+          </div>
+        </div>
+        <button onclick="closeInvoiceUploadModal()" class="text-teal-100 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 max-h-[84vh] overflow-y-auto">
+        <div id="invoiceDropzone" ondragover="handleInvoiceDragOver(event)" ondragleave="handleInvoiceDragLeave(event)" ondrop="handleInvoiceDrop(event)" class="border-2 border-dashed border-slate-300 rounded-2xl p-5 text-center bg-slate-50/70 transition">
+          <i class="fa-solid fa-cloud-arrow-up text-3xl text-teal-600 mb-2"></i>
+          <p class="text-sm font-bold text-slate-800">Drag & drop an invoice PDF or image here</p>
+          <p id="invoiceFileNameLabel" class="text-xs text-slate-500 mt-0.5">Supports PDF, PNG, JPG, WEBP</p>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+              <i class="fa-solid fa-folder-open"></i> Choose Invoice File
+              <input type="file" accept=".pdf,image/*" onchange="handleInvoiceFileSelect(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="pasteSampleInvoiceText()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i> Try Sample Invoice
+            </button>
+          </div>
+        </div>
+
+        <div id="invoiceScanProgressBox" class="hidden rounded-xl bg-teal-50 border border-teal-200 p-3 space-y-1.5">
+          <div class="flex justify-between text-xs font-bold text-teal-900">
+            <span id="invoiceScanStatusLabel">Scanning invoice...</span>
+            <span id="invoiceScanPctLabel">0%</span>
+          </div>
+          <div class="w-full h-2 bg-teal-200 rounded-full overflow-hidden">
+            <div id="invoiceScanProgressBar" class="h-full bg-teal-600 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Document Preview</label>
+            <div id="invoicePreviewContainer" class="h-44 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center p-2 overflow-hidden text-xs text-slate-400">
+              No file selected yet
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Extracted / Pasted Invoice Text</label>
+            <textarea id="invoiceRawTextArea" rows="7" oninput="reparseInvoiceRawText()" placeholder="Extracted OCR text appears here (you can also paste raw invoice text directly)..." class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-600 focus:outline-none"></textarea>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Parsed Order Preview</p>
+          <p id="parsedPreviewTitle" class="text-sm font-bold text-slate-900">—</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
+            <div class="bg-white p-2 rounded-lg border border-slate-200">
+              <span class="text-[10px] text-slate-400 block">Order #</span>
+              <strong id="parsedOrderNumVal" class="font-mono text-[#1E3A5F]">—</strong>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200">
+              <span class="text-[10px] text-slate-400 block">Order Date</span>
+              <strong id="parsedOrderDateVal">—</strong>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200">
+              <span class="text-[10px] text-slate-400 block">Customer</span>
+              <strong id="parsedCustomerVal">—</strong>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-slate-200">
+              <span class="text-[10px] text-slate-400 block">Total & Status</span>
+              <strong id="parsedTotalVal" class="text-emerald-700">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeInvoiceUploadModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="button" onclick="openExtractedOrderInForm()" class="px-4 py-2 rounded-xl text-sm font-bold bg-[#1E3A5F] hover:bg-[#2B547E] text-white transition cursor-pointer">
+            <i class="fa-solid fa-pen-to-square mr-1.5"></i> Review in Order Form
+          </button>
+          <button type="button" onclick="quickAddExtractedOrderDirectly()" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+            <i class="fa-solid fa-bolt mr-1.5"></i> Quick-Add Order
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 7: ASSOCIATE PROFILE & STORE SETTINGS -->
   <div id="profileModal" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden my-auto animate-fade">
@@ -1085,6 +1317,9 @@
             </div>
             <div>
               <h4 id="cloudModalAccountTitle" class="text-sm font-extrabold text-slate-900">Local Browser Mode (Offline Cache)</h4>
+              <p id="cloudModalAccountSub" class="text-xs text-slate-500 mt-0.5">Sign in below to load your own private profile and sync live across devices.</p>
+            </div>
+          </div>
           <div id="cloudSignedInActions" class="hidden flex items-center gap-2 flex-wrap">
             <button onclick="openProfileModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-user-pen mr-1"></i> Edit Profile

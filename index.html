@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Slumberland Sales & Pipeline Tracker — Store #02 Fridley, MN</title>
+  <title>Slumberland Sales & Pipeline Tracker</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -133,12 +133,16 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">SLUMBERLAND FURNITURE</h1>
-              <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              <span id="headerStoreBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                 Store #02 – Fridley, MN
               </span>
             </div>
-            <p class="text-xs sm:text-sm text-slate-300 mt-0.5 flex items-center gap-2">
-              <span><i class="fa-solid fa-id-badge text-slate-400 mr-1"></i>Sales Associate: <strong class="text-white font-semibold">Tyler Steele</strong></span>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5 flex items-center gap-2 flex-wrap">
+              <button onclick="openProfileModal()" class="inline-flex items-center gap-1.5 hover:text-white transition cursor-pointer group" title="Edit Associate Profile & Store Details">
+                <i class="fa-solid fa-id-badge text-slate-400 group-hover:text-emerald-300"></i>
+                <span>Sales Associate: <strong id="headerAssociateName" class="text-white font-semibold underline decoration-white/30 group-hover:decoration-emerald-300">Sales Associate</strong></span>
+                <i class="fa-solid fa-pen text-[10px] text-slate-400 group-hover:text-emerald-300"></i>
+              </button>
               <span class="hidden sm:inline text-slate-500">|</span>
               <span class="hidden sm:inline text-slate-300" id="headerClock">Sales & Pipeline Command Center</span>
             </p>
@@ -147,11 +151,16 @@
 
         <!-- Quick Action Buttons -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <!-- Cloud Sync Status Pill & Modal Trigger -->
-          <button id="cloudSyncHeaderBtn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Manage Cloud Sync, Account Sign-In & Backups">
+          <!-- Cloud Sync & User Profile Status Pill -->
+          <button id="cloudSyncHeaderBtn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Manage Cloud Sync, Account Sign-In & User Profile">
             <span id="cloudSyncStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
             <i id="cloudSyncStatusIcon" class="fa-solid fa-cloud"></i>
             <span id="cloudSyncStatusText">Local Mode — Sign in to Sync</span>
+          </button>
+
+          <button onclick="openProfileModal()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Edit My Profile & Store Info">
+            <i class="fa-solid fa-user-gear text-emerald-300"></i>
+            <span class="hidden md:inline">My Profile</span>
           </button>
 
           <button onclick="openOrderModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
@@ -730,259 +739,72 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8 mt-8">
     <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <p><strong class="text-slate-700">Slumberland Furniture</strong> — Store #02 (Fridley, MN) | Sales Associate: Tyler Steele</p>
+      <p><strong class="text-slate-700">Slumberland Furniture</strong> — <span id="footerStoreLabel">Store #02 (Fridley, MN)</span> | Sales Associate: <span id="footerAssociateLabel">Sales Associate</span></p>
       <p>Tip: Upload an invoice image/PDF to auto-extract order details, or enter MMDD in Order # to auto-fill Order Date.</p>
     </div>
   </footer>
 
-  <!-- MODAL 0: UPLOAD INVOICE & AUTO-EXTRACT ORDER -->
-  <div id="invoiceUploadModal" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full border border-slate-200 overflow-hidden my-auto animate-fade">
+  <!-- MODAL 7: ASSOCIATE PROFILE & STORE SETTINGS -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden my-auto animate-fade">
       <div class="bg-[#1E3A5F] text-white px-6 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-wand-magic-sparkles text-emerald-400 text-lg"></i>
+          <i class="fa-solid fa-id-card text-emerald-400 text-lg"></i>
           <div>
-            <h3 class="text-base font-bold">Upload Invoice & Auto-Create Sales Order</h3>
-            <p class="text-xs text-slate-300">Drop a Slumberland invoice photo, screenshot, or PDF to automatically extract fields into your order form.</p>
+            <h3 id="profileModalHeading" class="text-base font-bold">Sales Associate Profile</h3>
+            <p class="text-xs text-slate-300">Personalize your name, store location, and default sales goals for your account.</p>
           </div>
         </div>
-        <button onclick="closeInvoiceUploadModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+        <button onclick="closeProfileModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
 
-      <div class="p-6 space-y-5 max-h-[85vh] overflow-y-auto">
-        <!-- Dropzone -->
-        <div id="invoiceDropzone" ondragover="handleInvoiceDragOver(event)" ondragleave="handleInvoiceDragLeave(event)" ondrop="handleInvoiceDrop(event)" class="border-2 border-dashed border-slate-300 hover:border-[#1E3A5F] bg-slate-50/80 rounded-2xl p-6 text-center transition">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 text-xl">
-            <i class="fa-solid fa-file-invoice"></i>
-          </div>
-          <p class="text-sm font-bold text-slate-800">Drag & drop an invoice image or PDF here, or choose a file</p>
-          <p class="text-xs text-slate-500 mt-1">Supports PNG, JPG, WEBP, and PDF invoices • Automatically parses Order #, MMDD Order Date, Delivery Date, Customer, Items, Totals & Balance Due</p>
-          <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-            <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E3A5F] hover:bg-[#2B547E] text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer">
-              <i class="fa-solid fa-folder-open"></i> Select Invoice File
-              <input type="file" id="invoiceFileInput" accept="image/*,.pdf,application/pdf" onchange="handleInvoiceFileSelect(event)" class="hidden" />
-            </label>
-            <button type="button" onclick="pasteSampleInvoiceText()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer">
-              <i class="fa-solid fa-paste text-emerald-600"></i> Paste Invoice Text Instead
-            </button>
-          </div>
+      <form id="profileForm" onsubmit="saveProfileForm(event)" class="p-6 space-y-4">
+        <div id="profileWelcomeBanner" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-900">
+          <p class="font-extrabold flex items-center gap-1.5"><i class="fa-solid fa-sparkles text-emerald-600"></i> Welcome! Set up your personal profile</p>
+          <p class="mt-0.5 text-emerald-800">Your orders, customer pipeline, tasks, and goals are stored privately under your own account.</p>
         </div>
 
-        <!-- OCR / Extraction Progress Indicator -->
-        <div id="invoiceScanProgressBox" class="hidden rounded-2xl bg-blue-50 border border-blue-200 p-4 space-y-2">
-          <div class="flex items-center justify-between text-xs font-bold text-[#1E3A5F]">
-            <span class="flex items-center gap-2">
-              <i class="fa-solid fa-circle-notch fa-spin text-emerald-600"></i>
-              <span id="invoiceScanStatusLabel">Scanning invoice...</span>
-            </span>
-            <span id="invoiceScanPctLabel">0%</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Your Full Name <span class="text-rose-500">*</span></label>
+            <input type="text" id="profileAssociateNameInput" required placeholder="e.g. Jordan Taylor" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
-          <div class="w-full h-2.5 bg-blue-100 rounded-full overflow-hidden">
-            <div id="invoiceScanProgressBar" class="h-full bg-gradient-to-r from-[#1E3A5F] to-emerald-500 transition-all duration-200" style="width: 0%"></div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Associate / Employee ID</label>
+            <input type="text" id="profileAssociateIdInput" placeholder="Optional (e.g. EMP-402)" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
         </div>
-
-        <!-- Preview & Extracted Text Workspace -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-5 bg-slate-50 rounded-2xl border border-slate-200 p-3.5 flex flex-col justify-between">
-            <div>
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block mb-2">Uploaded Invoice Preview</span>
-              <div id="invoicePreviewContainer" class="min-h-[190px] rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 overflow-hidden">
-                <p class="text-xs text-slate-400 text-center px-3">No invoice file loaded yet</p>
-              </div>
-            </div>
-            <p id="invoiceFileNameLabel" class="text-[11px] font-semibold text-slate-500 mt-2 truncate"></p>
-          </div>
-
-          <div class="lg:col-span-7 bg-slate-50 rounded-2xl border border-slate-200 p-3.5 flex flex-col">
-            <div class="flex items-center justify-between mb-2">
-              <label for="invoiceRawTextArea" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Extracted / Pasted Invoice Text</label>
-              <button type="button" onclick="reparseInvoiceRawText()" class="text-xs font-bold text-[#1E3A5F] hover:underline cursor-pointer">
-                <i class="fa-solid fa-rotate mr-1"></i>Re-Parse Text
-              </button>
-            </div>
-            <textarea id="invoiceRawTextArea" rows="7" placeholder="Scanned invoice text will appear here automatically—or paste invoice text/notes directly and click Re-Parse Text..." class="w-full p-2.5 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none flex-1"></textarea>
-          </div>
-        </div>
-
-        <!-- Parsed Order Preview & Direct Action -->
-        <div id="invoiceParsedSummaryCard" class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200/80 pb-2.5">
-            <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Auto-Extracted Order Preview</span>
-              <h4 id="parsedPreviewTitle" class="text-sm font-extrabold text-slate-900">Ready to scan an invoice</h4>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="openExtractedOrderInForm()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-[#1E3A5F] border border-slate-300 text-xs font-bold transition cursor-pointer">
-                <i class="fa-solid fa-pen-to-square"></i> Review & Edit in Order Form
-              </button>
-              <button type="button" id="quickAddExtractedOrderBtn" onclick="quickAddExtractedOrderDirectly()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                <i class="fa-solid fa-bolt"></i> Add Order Straight to Tracker
-              </button>
-            </div>
-          </div>
-
-          <div id="parsedFieldsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-              <span class="text-[10px] font-bold uppercase text-slate-400 block">Order #</span>
-              <span id="parsedOrderNumVal" class="font-mono font-extrabold text-[#1E3A5F]">—</span>
-            </div>
-            <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-              <span class="text-[10px] font-bold uppercase text-slate-400 block">Order Date</span>
-              <span id="parsedOrderDateVal" class="font-bold text-slate-800">—</span>
-            </div>
-            <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-              <span class="text-[10px] font-bold uppercase text-slate-400 block">Customer</span>
-              <span id="parsedCustomerVal" class="font-bold text-slate-800">—</span>
-            </div>
-            <div class="bg-white rounded-xl p-2.5 border border-slate-200/80">
-              <span class="text-[10px] font-bold uppercase text-slate-400 block">Grand Total / Paid</span>
-              <span id="parsedTotalVal" class="font-extrabold text-emerald-700">—</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 1: ADD / EDIT SALES ORDER -->
-  <div id="orderModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden my-auto animate-fade">
-      <div class="bg-[#1E3A5F] text-white px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-file-invoice-dollar text-emerald-400"></i>
-          <h3 id="orderModalTitle" class="text-base font-bold">Add Sales Order</h3>
-        </div>
-        <button onclick="closeOrderModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-
-      <form id="orderForm" onsubmit="saveOrderForm(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-        <input type="hidden" id="orderEditId" />
-        <input type="hidden" id="orderFromLeadId" />
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Order Number <span class="text-rose-500">*</span></label>
-            <input type="text" id="orderNumberInput" required oninput="handleOrderNumberAutoDate(this.value)" placeholder="e.g. 120960 or 1209602AB12" class="w-full px-3 py-2 text-sm uppercase font-mono bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
-            <p class="text-[11px] text-emerald-600 mt-1 font-medium" id="orderDateHint">First 4 digits (MMDD) auto-fill Order Date</p>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Store #</label>
+            <input type="text" id="profileStoreNumberInput" placeholder="e.g. #02" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Order Date <span class="text-rose-500">*</span></label>
-            <input type="date" id="orderDateInput" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Date / Type</label>
-            <input type="text" id="deliveryDateInput" placeholder="e.g. 2026-12-16 or When In (Pickup)" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Store City & State</label>
+            <input type="text" id="profileStoreLocationInput" placeholder="e.g. Fridley, MN" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Name <span class="text-rose-500">*</span></label>
-            <input type="text" id="orderCustomerInput" required placeholder="Full customer name" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
-            <input type="text" id="orderPhoneInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
-            <input type="text" id="orderEmailInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Monthly Sales Goal ($)</label>
+            <input type="number" id="profileMonthlyGoalInput" step="500" min="0" placeholder="100000" class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery / Billing Address</label>
-            <input type="text" id="orderAddressInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Items Purchased <span class="text-rose-500">*</span></label>
-          <textarea id="orderItemsInput" rows="2" required placeholder="List furniture models, SKUs, protection plans, etc." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none"></textarea>
-        </div>
-
-        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Subtotal ($) <span class="text-rose-500">*</span></label>
-              <input type="number" id="orderSubtotalInput" step="0.01" min="0" required oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-blue-800 mb-1">Delivery ($)</label>
-              <input type="number" id="orderDeliveryFeeInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-blue-200 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-emerald-800 mb-1">Protection Plan ($)</label>
-              <input type="number" id="orderProtectionInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-emerald-200 rounded-xl focus:border-emerald-600 focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Tax ($)</label>
-              <input type="number" id="orderTaxInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-800 mb-1">Goal-Eligible Sales (Subtotal + Delivery + Protection)</label>
-              <input type="number" id="orderGoalEligibleInput" step="0.01" readonly class="w-full px-3 py-2 text-sm font-extrabold text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-xl focus:outline-none" value="0.00" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-[#1E3A5F] mb-1">Grand Total (Includes Tax)</label>
-              <input type="number" id="orderTotalInput" step="0.01" readonly class="w-full px-3 py-2 text-sm font-extrabold text-[#1E3A5F] bg-blue-50/80 border border-blue-200 rounded-xl focus:outline-none" value="0.00" />
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Order Status</label>
-            <select id="orderStatusInput" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none">
-              <option value="Confirmed">Confirmed</option>
-              <option value="Pending">Pending</option>
-              <option value="Scheduled">Scheduled</option>
-              <option value="Delivered">Delivered</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </div>
-
-          <div class="pt-4 sm:pt-5">
-            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 rounded-xl w-full">
-              <input type="checkbox" id="orderPaidCheckbox" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer" />
-              <span class="text-xs sm:text-sm font-bold text-emerald-900">Paid in Full ($0 Balance Due) ✓</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Split Sale Option (50% Goal Credit) -->
-        <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-            <input type="checkbox" id="orderSplitCheckbox" onchange="recalcOrderTotal()" class="w-4 h-4 text-purple-600 rounded border-slate-300 focus:ring-purple-500 cursor-pointer" />
-            <div>
-              <span class="text-xs sm:text-sm font-bold text-purple-950 block">Split Sale (50% Goal Credit)</span>
-              <span class="text-[11px] text-purple-700">Only half (50%) of this order's total counts toward your Daily & Monthly goals.</span>
-            </div>
-          </label>
-          <div id="orderSplitPreviewBox" class="hidden text-right bg-white px-3 py-1.5 rounded-lg border border-purple-200 shrink-0">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">Your 50% Credit</span>
-            <span id="orderSplitCreditAmount" class="text-sm font-extrabold text-purple-900">$0.00</span>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Daily Sales Goal ($)</label>
+            <input type="number" id="profileDailyGoalInput" step="250" min="0" placeholder="5000" class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
         </div>
 
         <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
-          <button type="button" onclick="closeOrderModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+          <button type="button" onclick="closeProfileModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
             Cancel
           </button>
-          <button type="button" id="saveAndAddAnotherBtn" onclick="saveOrderAndAddAnother()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-[#2B547E] hover:bg-[#1E3A5F] text-white shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-plus-circle mr-1"></i> Save & Add Another
-          </button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-check mr-1.5"></i> Save Sales Order
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+            <i class="fa-solid fa-check mr-1.5"></i> Save My Profile
           </button>
         </div>
       </form>
@@ -1263,10 +1085,10 @@
             </div>
             <div>
               <h4 id="cloudModalAccountTitle" class="text-sm font-extrabold text-slate-900">Local Browser Mode (Offline Cache)</h4>
-              <p id="cloudModalAccountSub" class="text-xs text-slate-600">Sign in below to sync your tracker live across all your devices.</p>
-            </div>
-          </div>
-          <div id="cloudSignedInActions" class="hidden flex items-center gap-2">
+          <div id="cloudSignedInActions" class="hidden flex items-center gap-2 flex-wrap">
+            <button onclick="openProfileModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-user-pen mr-1"></i> Edit Profile
+            </button>
             <button onclick="forcePushLocalToCloud()" class="px-3 py-2 rounded-xl bg-[#1E3A5F] hover:bg-[#2B547E] text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-arrows-rotate mr-1"></i> Sync Now
             </button>
@@ -1302,6 +1124,10 @@
 
         <!-- Sign-In Section (Visible when Signed Out) -->
         <div id="cloudSignInPanel" class="space-y-4">
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 flex items-start gap-2">
+            <i class="fa-solid fa-circle-info text-amber-600 mt-0.5 shrink-0"></i>
+            <span><strong>Note for Preview Mode:</strong> Google Pop-up sign-in requires hosting on an authorized HTTPS domain (e.g., Firebase Hosting or localhost). Inside this preview window, use <strong>Email &amp; Password</strong> below—it syncs the exact same cloud account across all your devices!</span>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold shadow-2xs transition cursor-pointer flex items-center justify-center gap-2.5">
               <i class="fa-brands fa-google text-rose-500"></i>
@@ -1319,11 +1145,33 @@
             <div class="flex-grow border-t border-slate-200"></div>
           </div>
 
+          <!-- Helpful Firebase Console Quick-Enable Callout -->
+          <div id="firebaseProviderHintBox" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="leading-snug">
+              <strong class="font-bold"><i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>First-time Firebase setup:</strong>
+              Make sure <strong>Email/Password</strong> or <strong>Google</strong> is enabled in Firebase Authentication → Sign-in method.
+            </div>
+            <a id="firebaseConsoleAuthLink" href="https://console.firebase.google.com/project/slumbertrack-7fc28/authentication/providers" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition">
+              <span>Enable Providers</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            </a>
+          </div>
+
           <form id="cloudEmailAuthForm" onsubmit="handleEmailPasswordAuth(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div id="cloudRegisterNameRow" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Your Name (For New Account)</label>
+                <input type="text" id="cloudAuthDisplayName" placeholder="e.g. Jordan Taylor" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Store # & City (For New Account)</label>
+                <input type="text" id="cloudAuthStoreInfo" placeholder="e.g. Store #02 – Fridley, MN" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+              </div>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
-                <input type="email" id="cloudAuthEmail" required placeholder="tyler@slumberland.com" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+                <input type="email" id="cloudAuthEmail" required placeholder="associate@slumberland.com" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Password (min 6 chars)</label>
@@ -1389,20 +1237,42 @@
 
   <script>
     // =========================================================================
-    // INVOICE UPLOAD, OCR / PDF EXTRACTION & AUTO-ORDER PARSER
+    // STORAGE KEYS, PER-USER NAMESPACING & PROFILE STATE
     // =========================================================================
-    const STORAGE_KEYS = {
+    const BASE_STORAGE_KEYS = {
       ORDERS: 'slumberland_s02_orders_v1',
       PIPELINE: 'slumberland_s02_pipeline_v1',
       TASKS: 'slumberland_s02_tasks_v1',
       SETTINGS: 'slumberland_s02_settings_v1',
+      PROFILE: 'slumberland_s02_profile_v1',
       FIREBASE_CONFIG: 'slumberland_s02_firebase_cfg_v1'
     };
+
+    let activeStorageNamespace = 'guest';
+
+    function getScopedStorageKey(baseKey) {
+      if (baseKey === BASE_STORAGE_KEYS.FIREBASE_CONFIG) return baseKey;
+      return `${baseKey}_${activeStorageNamespace}`;
+    }
 
     function getLocalTodayISO() {
       const now = new Date();
       const offsetMs = now.getTimezoneOffset() * 60000;
       return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+    }
+
+    function getDefaultProfile(user = null) {
+      const displayName = user?.displayName?.trim()
+        || (user?.email ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '')
+        || 'Sales Associate';
+      return {
+        associateName: displayName,
+        associateId: '',
+        storeNumber: '#02',
+        storeLocation: 'Fridley, MN',
+        email: user?.email || '',
+        profileCompleted: Boolean(user?.displayName)
+      };
     }
 
     function getDefaultSettings() {
@@ -1419,6 +1289,7 @@
     let pipeline = [];
     let tasks = [];
     let settings = getDefaultSettings();
+    let userProfile = getDefaultProfile();
     let currentTab = 'orders';
     let sortState = { key: 'orderDate', dir: 'desc' };
     let taskFilterState = 'ALL';
@@ -1428,12 +1299,51 @@
     let calendarViewMonth = (initialDateParts[1] || (new Date().getMonth() + 1)) - 1;
     let selectedCalendarDate = getLocalTodayISO();
 
-    function loadFromStorage() {
+    function getFormattedStoreBadge() {
+      const num = (userProfile.storeNumber || '').trim();
+      const loc = (userProfile.storeLocation || '').trim();
+      if (num && loc) return `Store ${num.startsWith('#') ? num : '#' + num} – ${loc}`;
+      if (num) return `Store ${num.startsWith('#') ? num : '#' + num}`;
+      if (loc) return loc;
+      return 'Slumberland Showroom';
+    }
+
+    function applyProfileToUI() {
+      const assocName = (userProfile.associateName || '').trim() || 'Sales Associate';
+      const storeLabel = getFormattedStoreBadge();
+
+      const headerAssoc = document.getElementById('headerAssociateName');
+      const headerStore = document.getElementById('headerStoreBadge');
+      const footerAssoc = document.getElementById('footerAssociateLabel');
+      const footerStore = document.getElementById('footerStoreLabel');
+
+      if (headerAssoc) headerAssoc.textContent = assocName;
+      if (headerStore) headerStore.textContent = storeLabel;
+      if (footerAssoc) footerAssoc.textContent = assocName;
+      if (footerStore) footerStore.textContent = storeLabel;
+      document.title = `Slumberland Sales & Pipeline Tracker — ${assocName} (${storeLabel})`;
+    }
+
+    function loadFromStorage(namespace = activeStorageNamespace, fallbackUser = null) {
+      activeStorageNamespace = namespace || 'guest';
       try {
-        const savedOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || 'null');
-        const savedPipeline = JSON.parse(localStorage.getItem(STORAGE_KEYS.PIPELINE) || 'null');
-        const savedTasks = JSON.parse(localStorage.getItem(STORAGE_KEYS.TASKS) || 'null');
-        const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || 'null');
+        // Migrate legacy un-namespaced guest data once if guest namespace is empty
+        if (activeStorageNamespace === 'guest' && !localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS))) {
+          const legacyOrders = localStorage.getItem(BASE_STORAGE_KEYS.ORDERS);
+          const legacyPipeline = localStorage.getItem(BASE_STORAGE_KEYS.PIPELINE);
+          const legacyTasks = localStorage.getItem(BASE_STORAGE_KEYS.TASKS);
+          const legacySettings = localStorage.getItem(BASE_STORAGE_KEYS.SETTINGS);
+          if (legacyOrders) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), legacyOrders);
+          if (legacyPipeline) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), legacyPipeline);
+          if (legacyTasks) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), legacyTasks);
+          if (legacySettings) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), legacySettings);
+        }
+
+        const savedOrders = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS)) || 'null');
+        const savedPipeline = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE)) || 'null');
+        const savedTasks = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS)) || 'null');
+        const savedSettings = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS)) || 'null');
+        const savedProfile = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE)) || 'null');
 
         orders = Array.isArray(savedOrders) ? savedOrders : [];
         pipeline = Array.isArray(savedPipeline) ? savedPipeline : [];
@@ -1441,12 +1351,16 @@
         settings = savedSettings && typeof savedSettings === 'object'
           ? { ...getDefaultSettings(), ...savedSettings }
           : getDefaultSettings();
+        userProfile = savedProfile && typeof savedProfile === 'object'
+          ? { ...getDefaultProfile(fallbackUser), ...savedProfile }
+          : getDefaultProfile(fallbackUser);
       } catch (err) {
         console.error('Error loading tracker state from storage:', err);
         orders = [];
         pipeline = [];
         tasks = [];
         settings = getDefaultSettings();
+        userProfile = getDefaultProfile(fallbackUser);
       }
 
       const active = settings.activeDate || getLocalTodayISO();
@@ -1456,13 +1370,16 @@
         calendarViewYear = y;
         calendarViewMonth = m - 1;
       }
+      applyProfileToUI();
     }
+
     function saveToStorage() {
       try {
-        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-        localStorage.setItem(STORAGE_KEYS.PIPELINE, JSON.stringify(pipeline));
-        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), JSON.stringify(orders));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), JSON.stringify(pipeline));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), JSON.stringify(tasks));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), JSON.stringify(settings));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE), JSON.stringify(userProfile));
         const lbl = document.getElementById('workspaceSyncLabel');
         if (lbl) lbl.textContent = `Saved locally at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
         pushStateToFirestore(false);
@@ -1470,6 +1387,66 @@
         console.error('Error saving to localStorage:', err);
         showToast('Could not save changes to browser storage.', 'error');
       }
+    }
+
+    function openProfileModal(isOnboarding = false) {
+      document.getElementById('profileAssociateNameInput').value = userProfile.associateName || '';
+      document.getElementById('profileAssociateIdInput').value = userProfile.associateId || '';
+      document.getElementById('profileStoreNumberInput').value = userProfile.storeNumber || '';
+      document.getElementById('profileStoreLocationInput').value = userProfile.storeLocation || '';
+      document.getElementById('profileMonthlyGoalInput').value = settings.monthlyGoal ?? 100000;
+      document.getElementById('profileDailyGoalInput').value = settings.dailyGoal ?? 5000;
+
+      const welcomeBanner = document.getElementById('profileWelcomeBanner');
+      const heading = document.getElementById('profileModalHeading');
+      if (welcomeBanner) welcomeBanner.classList.toggle('hidden', !isOnboarding);
+      if (heading) heading.textContent = isOnboarding ? 'Complete Your Associate Profile' : 'Sales Associate Profile';
+
+      document.getElementById('profileModal').classList.remove('hidden');
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.add('hidden');
+    }
+
+    async function saveProfileForm(e) {
+      e.preventDefault();
+      const nameVal = document.getElementById('profileAssociateNameInput').value.trim();
+      if (!nameVal) {
+        showToast('Please enter your full name.', 'warning');
+        return;
+      }
+
+      userProfile = {
+        ...userProfile,
+        associateName: nameVal,
+        associateId: document.getElementById('profileAssociateIdInput').value.trim(),
+        storeNumber: document.getElementById('profileStoreNumberInput').value.trim() || '#02',
+        storeLocation: document.getElementById('profileStoreLocationInput').value.trim() || 'Fridley, MN',
+        email: currentCloudUser?.email || userProfile.email || '',
+        profileCompleted: true
+      };
+
+      const mGoal = parseFloat(document.getElementById('profileMonthlyGoalInput').value);
+      const dGoal = parseFloat(document.getElementById('profileDailyGoalInput').value);
+      if (Number.isFinite(mGoal) && mGoal >= 0) settings.monthlyGoal = mGoal;
+      if (Number.isFinite(dGoal) && dGoal >= 0) settings.dailyGoal = dGoal;
+
+      if (currentCloudUser && typeof currentCloudUser.updateProfile === 'function') {
+        try {
+          await currentCloudUser.updateProfile({ displayName: nameVal });
+        } catch (err) {
+          console.warn('Could not update Firebase Auth displayName:', err);
+        }
+      }
+
+      applyProfileToUI();
+      applySettingsToUI();
+      saveToStorage();
+      renderAll();
+      refreshCloudModalUI();
+      closeProfileModal();
+      showToast(`Profile updated for ${userProfile.associateName}!`, 'success');
     }
 
     let latestExtractedOrder = null;
@@ -2141,78 +2118,73 @@
           `;
         }).join('');
 
-        const extraBadge = dayOrders.length > 3
-          ? `<div class="text-[10px] font-bold text-[#1E3A5F] pl-1">+${dayOrders.length - 3} more</div>`
+        const overflowHTML = dayOrders.length > 3
+          ? `<div class="text-[10px] font-bold text-slate-500 pl-1">+${dayOrders.length - 3} more</div>`
           : '';
 
         cells.push(`
-          <div onclick="selectCalendarDay('${dateISO}')" class="min-h-[104px] p-2 cursor-pointer transition flex flex-col justify-between ${isSelected ? 'bg-blue-50/90 ring-2 ring-inset ring-[#1E3A5F]' : 'bg-white hover:bg-slate-50'}">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold ${isToday ? 'px-2 py-0.5 rounded-full bg-[#1E3A5F] text-white' : 'text-slate-700'}">${day}</span>
-              ${dayOrders.length ? `<span class="text-[10px] font-bold text-slate-500">${dayOrders.length}</span>` : ''}
+          <button type="button" onclick="selectCalendarDay('${dateISO}')" class="min-h-[104px] p-2 text-left flex flex-col justify-between transition cursor-pointer ${isSelected ? 'bg-blue-50/90 ring-2 ring-inset ring-[#1E3A5F]' : 'bg-white hover:bg-slate-50'}">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-extrabold ${isToday ? 'w-6 h-6 rounded-full bg-[#1E3A5F] text-white flex items-center justify-center' : 'text-slate-700'}">${day}</span>
+              ${dayOrders.length ? `<span class="text-[10px] font-bold text-slate-400">${dayOrders.length}</span>` : ''}
             </div>
-            <div class="space-y-1 mt-1">
+            <div class="space-y-1 w-full mt-1">
               ${pillsHTML}
-              ${extraBadge}
+              ${overflowHTML}
             </div>
-          </div>
+          </button>
         `);
       }
 
       grid.innerHTML = cells.join('');
 
+      // Render Selected Day Manifest
       const headingEl = document.getElementById('selectedCalendarDateHeading');
       const countBadge = document.getElementById('selectedDayCountBadge');
       const manifestEl = document.getElementById('dayManifestList');
-      const dayList = byDate[selectedCalendarDate] || [];
+      const selectedOrders = byDate[selectedCalendarDate] || [];
 
       if (headingEl) headingEl.textContent = selectedCalendarDate;
-      if (countBadge) countBadge.textContent = `${dayList.length} ${dayList.length === 1 ? 'Delivery' : 'Deliveries'}`;
-
+      if (countBadge) countBadge.textContent = `${selectedOrders.length} Deliver${selectedOrders.length === 1 ? 'y' : 'ies'}`;
       if (manifestEl) {
-        if (dayList.length === 0) {
-          manifestEl.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">No deliveries or pickups scheduled for ${escapeHTML(selectedCalendarDate)}.</div>`;
+        if (selectedOrders.length === 0) {
+          manifestEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">No deliveries scheduled for ${escapeHTML(selectedCalendarDate)}.</p>`;
         } else {
-          manifestEl.innerHTML = dayList.map(ord => {
+          manifestEl.innerHTML = selectedOrders.map(ord => {
             const theme = getDeliveryBadgeTheme(ord);
             return `
-              <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-2xs">
+              <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-xs font-extrabold text-[#1E3A5F]">#${escapeHTML(ord.orderNumber)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${theme.pill}">${escapeHTML(theme.label)}</span>
+                  <span class="font-mono text-xs font-extrabold text-[#1E3A5F]">${escapeHTML(ord.orderNumber)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${theme.pill}">${theme.label}</span>
                 </div>
-                <div>
-                  <p class="text-sm font-extrabold text-slate-900">${escapeHTML(ord.customerName)}</p>
-                  <p class="text-xs text-slate-500">${escapeHTML(cleanNA(ord.phone))} • ${escapeHTML(cleanNA(ord.address))}</p>
-                </div>
-                <p class="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">${escapeHTML(ord.itemsPurchased)}</p>
-                <div class="flex items-center justify-between pt-1 text-xs">
-                  <span class="font-bold text-slate-800">${formatCurrency(getOrderGrandTotal(ord))}</span>
-                  <span class="font-bold ${ord.paidInFull ? 'text-emerald-700' : 'text-amber-700'}">${ord.paidInFull ? '✓ Paid' : '— Due'}</span>
-                </div>
+                <p class="text-xs font-bold text-slate-900">${escapeHTML(ord.customerName)}</p>
+                <p class="text-[11px] text-slate-600">${escapeHTML(ord.itemsPurchased)}</p>
+                <p class="text-[11px] text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(cleanNA(ord.address))} • ${escapeHTML(cleanNA(ord.phone))}</p>
               </div>
             `;
           }).join('');
         }
       }
 
+      // Render Unscheduled / When In / Will Call List
       const unschedBadge = document.getElementById('unscheduledCountBadge');
-      const unschedList = document.getElementById('unscheduledOrdersList');
+      const unschedEl = document.getElementById('unscheduledOrdersList');
       if (unschedBadge) unschedBadge.textContent = String(unscheduled.length);
-      if (unschedList) {
+      if (unschedEl) {
         if (unscheduled.length === 0) {
-          unschedList.innerHTML = `<div class="bg-white rounded-xl border border-amber-200/80 p-4 text-center text-xs text-amber-800">All open orders have a delivery date assigned!</div>`;
+          unschedEl.innerHTML = `<p class="text-xs text-amber-800/80 py-2">All active orders have scheduled calendar dates!</p>`;
         } else {
-          unschedList.innerHTML = unscheduled.map(ord => `
-            <div class="bg-white rounded-xl border border-amber-200 p-3 space-y-2">
+          unschedEl.innerHTML = unscheduled.map(ord => `
+            <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-slate-900">${escapeHTML(ord.customerName)}</span>
-                <span class="font-mono text-[11px] font-bold text-[#1E3A5F]">#${escapeHTML(ord.orderNumber)}</span>
-              </div>
-              <p class="text-[11px] text-slate-600 line-clamp-2">${escapeHTML(ord.itemsPurchased)}</p>
-              <div class="flex items-center justify-between gap-2 pt-1">
+                <span class="font-mono text-xs font-bold text-[#1E3A5F]">${escapeHTML(ord.orderNumber)}</span>
                 <span class="text-[11px] font-semibold text-amber-800">${escapeHTML(cleanNA(ord.deliveryDate))}</span>
-                <input type="date" value="${escapeHTML(selectedCalendarDate)}" onchange="assignOrderDeliveryDate('${ord.id}', this.value)" class="text-[11px] font-bold bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 text-slate-800 cursor-pointer" title="Assign calendar date" />
+              </div>
+              <p class="text-xs font-bold text-slate-900">${escapeHTML(ord.customerName)}</p>
+              <p class="text-[11px] text-slate-600 truncate">${escapeHTML(ord.itemsPurchased)}</p>
+              <div class="flex items-center gap-2 pt-1">
+                <input type="date" onchange="assignOrderDeliveryDate('${ord.id}', this.value)" class="flex-1 px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:border-[#1E3A5F] focus:outline-none cursor-pointer" />
               </div>
             </div>
           `).join('');
@@ -2221,69 +2193,59 @@
     }
 
     // =========================================================================
-    // TASKS & REMINDERS (QUICK BANNER + FULL TAB + MODAL)
+    // TASKS & REMINDERS TAB + QUICK BANNER
     // =========================================================================
-    function renderQuickTasksBanner() {
-      const quickList = document.getElementById('upcomingTasksQuickList');
-      if (!quickList) return;
-
-      const openTasks = tasks
-        .filter(t => !t.completed)
-        .sort((a, b) => String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99')));
-
-      if (openTasks.length === 0) {
-        quickList.innerHTML = `
-          <div class="col-span-full bg-white/80 rounded-xl border border-amber-200/80 p-3.5 flex items-center justify-between text-xs text-amber-900">
-            <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>All showroom tasks and reminders are caught up!</span>
-            <button onclick="openTaskModal()" class="font-bold text-[#1E3A5F] hover:underline cursor-pointer">+ Add Reminder</button>
-          </div>
-        `;
-        return;
-      }
-
-      const activeDate = settings.activeDate || getLocalTodayISO();
-      quickList.innerHTML = openTasks.slice(0, 4).map(t => {
-        const isOverdue = t.dueDate && t.dueDate < activeDate;
-        const isDueToday = t.dueDate === activeDate;
-        const badgeClass = isOverdue
-          ? 'bg-rose-100 text-rose-800 border-rose-200'
-          : isDueToday
-            ? 'bg-amber-200 text-amber-950 border-amber-300'
-            : 'bg-white text-slate-700 border-slate-200';
-
-        return `
-          <div class="bg-white rounded-xl border border-amber-200/90 p-3 flex flex-col justify-between gap-2 shadow-2xs">
-            <div class="flex items-start justify-between gap-2">
-              <label class="inline-flex items-start gap-2 cursor-pointer flex-1">
-                <input type="checkbox" onchange="toggleTaskCompleted('${t.id}')" class="mt-0.5 w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer shrink-0" />
-                <span class="text-xs font-bold text-slate-900 leading-snug">${escapeHTML(t.title)}</span>
-              </label>
-              <button onclick="openTaskModal('${t.id}')" class="text-slate-400 hover:text-[#1E3A5F] p-0.5 cursor-pointer shrink-0" title="Edit Task">
-                <i class="fa-solid fa-pen text-[11px]"></i>
-              </button>
-            </div>
-            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
-              <span class="px-2 py-0.5 rounded-full font-bold border ${badgeClass}">
-                ${escapeHTML(t.dueDate || 'No Date')}${t.dueTime ? ` • ${escapeHTML(t.dueTime)}` : ''}
-              </span>
-              ${t.linkedRef ? `<span class="text-slate-500 font-semibold truncate max-w-[110px]">${escapeHTML(t.linkedRef)}</span>` : `<span class="text-slate-400">${escapeHTML(t.priority || 'Medium')}</span>`}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function setTaskFilter(filterName) {
-      taskFilterState = filterName;
+    function setTaskFilter(filterKey) {
+      taskFilterState = filterKey;
       ['ALL', 'OPEN', 'OVERDUE', 'COMPLETED'].forEach(key => {
         const btn = document.getElementById(`taskFilterBtn${key}`);
         if (!btn) return;
-        const active = key === filterName;
+        const active = key === filterKey;
         btn.className = active
           ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-[#1E3A5F] text-white transition cursor-pointer'
           : 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
       });
       renderTasksTab();
+    }
+
+    function getPriorityBadge(priority) {
+      const map = {
+        High: 'bg-rose-100 text-rose-800 border-rose-200',
+        Medium: 'bg-amber-100 text-amber-800 border-amber-200',
+        Low: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${map[priority] || map.Medium}">${escapeHTML(priority || 'Medium')}</span>`;
+    }
+
+    function renderQuickTasksBanner() {
+      const container = document.getElementById('upcomingTasksQuickList');
+      if (!container) return;
+      const openTasks = tasks
+        .filter(t => !t.completed)
+        .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+        .slice(0, 4);
+
+      if (openTasks.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full text-xs text-amber-900/80 py-1 flex items-center justify-between">
+            <span>All caught up! No pending showroom tasks or follow-up reminders.</span>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = openTasks.map(t => `
+        <div class="bg-white rounded-xl p-3 border border-amber-200/90 shadow-2xs flex items-start justify-between gap-2">
+          <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" onchange="toggleTaskCompleted('${t.id}')" class="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 cursor-pointer shrink-0" />
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(t.title)}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5 truncate">Due: ${escapeHTML(t.dueDate || 'Today')}${t.linkedRef ? ` • ${escapeHTML(t.linkedRef)}` : ''}</p>
+            </div>
+          </label>
+          ${getPriorityBadge(t.priority)}
+        </div>
+      `).join('');
     }
 
     function renderTasksTab() {
@@ -2292,14 +2254,14 @@
       if (!container) return;
 
       const query = (document.getElementById('taskSearchInput')?.value || '').toLowerCase().trim();
-      const activeDate = settings.activeDate || getLocalTodayISO();
+      const todayISO = settings.activeDate || getLocalTodayISO();
 
       const filtered = tasks.filter(t => {
         if (taskFilterState === 'OPEN' && t.completed) return false;
         if (taskFilterState === 'COMPLETED' && !t.completed) return false;
-        if (taskFilterState === 'OVERDUE' && (t.completed || !t.dueDate || t.dueDate > activeDate)) return false;
+        if (taskFilterState === 'OVERDUE' && (t.completed || (t.dueDate && t.dueDate > todayISO))) return false;
         if (!query) return true;
-        return [t.title, t.linkedRef, t.notes, t.priority, t.dueDate].join(' ').toLowerCase().includes(query);
+        return [t.title, t.dueDate, t.priority, t.linkedRef, t.notes].join(' ').toLowerCase().includes(query);
       });
 
       if (filtered.length === 0) {
@@ -2309,39 +2271,26 @@
       }
       if (emptyEl) emptyEl.classList.add('hidden');
 
-      const priorityColors = {
-        High: 'bg-rose-100 text-rose-800 border-rose-200',
-        Medium: 'bg-amber-100 text-amber-800 border-amber-200',
-        Low: 'bg-slate-100 text-slate-700 border-slate-200'
-      };
-
       container.innerHTML = filtered.map(t => `
-        <div class="rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${t.completed ? 'bg-slate-50/80 border-slate-200 opacity-75' : 'bg-white border-slate-200 shadow-2xs'}">
+        <div class="rounded-2xl p-4 border transition flex flex-col justify-between gap-3 ${t.completed ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200 shadow-2xs'}">
           <div class="space-y-2">
             <div class="flex items-start justify-between gap-2">
-              <label class="inline-flex items-start gap-2.5 cursor-pointer flex-1">
-                <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskCompleted('${t.id}')" class="mt-1 w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer shrink-0" />
+              <label class="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskCompleted('${t.id}')" class="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 cursor-pointer shrink-0" />
                 <span class="text-sm font-bold ${t.completed ? 'line-through text-slate-500' : 'text-slate-900'}">${escapeHTML(t.title)}</span>
               </label>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${priorityColors[t.priority] || priorityColors.Medium}">
-                ${escapeHTML(t.priority || 'Medium')}
-              </span>
+              ${getPriorityBadge(t.priority)}
             </div>
-
+            ${t.linkedRef ? `<p class="text-xs font-semibold text-[#1E3A5F] pl-6"><i class="fa-solid fa-link mr-1"></i>${escapeHTML(t.linkedRef)}</p>` : ''}
             ${t.notes ? `<p class="text-xs text-slate-600 pl-6">${escapeHTML(t.notes)}</p>` : ''}
           </div>
-
-          <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
-            <div class="flex items-center gap-2 text-slate-600 font-semibold">
-              <span><i class="fa-regular fa-calendar mr-1 text-[#1E3A5F]"></i>${escapeHTML(t.dueDate || 'No Date')}</span>
-              ${t.dueTime ? `<span>• ${escapeHTML(t.dueTime)}</span>` : ''}
-              ${t.linkedRef ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-[#1E3A5F] font-bold">${escapeHTML(t.linkedRef)}</span>` : ''}
-            </div>
+          <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs text-slate-500">
+            <span><i class="fa-regular fa-calendar mr-1"></i>${escapeHTML(t.dueDate || 'No date')}${t.dueTime ? ` at ${escapeHTML(t.dueTime)}` : ''}</span>
             <div class="flex items-center gap-1">
-              <button onclick="openTaskModal('${t.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#1E3A5F] hover:bg-slate-100 cursor-pointer" title="Edit Task">
+              <button onclick="openTaskModal('${t.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#1E3A5F] hover:bg-slate-100 transition cursor-pointer" title="Edit Task">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <button onclick="deleteTaskItem('${t.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete Task">
+              <button onclick="deleteTaskItem('${t.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Delete Task">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
@@ -2472,8 +2421,8 @@
       area.innerHTML = `
         <div class="border-b-2 border-[#1E3A5F] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 class="text-xl font-extrabold text-[#1E3A5F]">SLUMBERLAND FURNITURE — STORE #02 (FRIDLEY, MN)</h2>
-            <p class="text-xs text-slate-600 mt-0.5">Sales Associate: <strong>Tyler Steele</strong> • Active Tracker Date: <strong>${escapeHTML(activeDate)}</strong></p>
+            <h2 class="text-xl font-extrabold text-[#1E3A5F]">SLUMBERLAND FURNITURE — ${escapeHTML(getFormattedStoreBadge().toUpperCase())}</h2>
+            <p class="text-xs text-slate-600 mt-0.5">Sales Associate: <strong>${escapeHTML(userProfile.associateName || 'Sales Associate')}</strong>${userProfile.associateId ? ` (ID: ${escapeHTML(userProfile.associateId)})` : ''} • Active Tracker Date: <strong>${escapeHTML(activeDate)}</strong></p>
           </div>
           <div class="text-left sm:text-right text-xs text-slate-500">
             <p class="font-bold text-slate-700">Executive Summary Report</p>
@@ -3098,9 +3047,10 @@
 
     function downloadFullJSONBackup() {
       const snapshot = {
-        store: 'Store #02 – Fridley, MN',
-        associate: 'Tyler Steele',
+        store: getFormattedStoreBadge(),
+        associate: userProfile.associateName || 'Sales Associate',
         exportedAt: new Date().toISOString(),
+        profile: userProfile,
         settings,
         orders,
         pipeline,
@@ -3137,7 +3087,11 @@
           if (parsed.settings && typeof parsed.settings === 'object') {
             settings = { ...getDefaultSettings(), ...parsed.settings };
           }
+          if (parsed.profile && typeof parsed.profile === 'object') {
+            userProfile = { ...userProfile, ...parsed.profile };
+          }
           saveToStorage();
+          applyProfileToUI();
           applySettingsToUI();
           renderAll();
           closeCloudSyncModal();
@@ -3171,10 +3125,11 @@
     let emailAuthMode = 'login';
     let pendingCloudMigrationDoc = null;
     let isApplyingRemoteSync = false;
+    let pendingNewAccountProfile = null;
 
     function getActiveFirebaseConfig() {
       try {
-        const customRaw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG);
+        const customRaw = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG));
         if (customRaw) {
           const parsed = JSON.parse(customRaw);
           if (parsed && parsed.apiKey && parsed.projectId) return parsed;
@@ -3224,17 +3179,18 @@
       const cfgTag = document.getElementById('firebaseConfigStatusTag');
 
       if (cfgTag) {
-        const hasCustom = Boolean(localStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG));
+        const hasCustom = Boolean(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG)));
         cfgTag.textContent = hasCustom ? 'Custom Project' : 'slumbertrack-7fc28';
       }
 
       if (currentCloudUser) {
+        const assocName = (userProfile.associateName || '').trim();
         if (titleEl) {
           titleEl.textContent = currentCloudUser.isAnonymous
-            ? 'Signed In (Quick Browser Cloud Session)'
-            : `Signed In: ${currentCloudUser.email || 'Cloud Account'}`;
+            ? `${assocName || 'Associate'} (Quick Browser Cloud Session)`
+            : `${assocName || 'Associate'} — ${currentCloudUser.email || 'Cloud Account'}`;
         }
-        if (subEl) subEl.textContent = 'Real-time Firestore sync is active for Store #02.';
+        if (subEl) subEl.textContent = `Private profile & real-time Firestore sync active for ${getFormattedStoreBadge()}.`;
         if (signInPanel) signInPanel.classList.add('hidden');
         if (signedInActions) signedInActions.classList.remove('hidden');
         if (badgeIcon) {
@@ -3243,7 +3199,7 @@
         }
       } else {
         if (titleEl) titleEl.textContent = 'Local Browser Mode (Offline Cache)';
-        if (subEl) subEl.textContent = 'Sign in below to sync your tracker live across all your devices.';
+        if (subEl) subEl.textContent = 'Sign in below to load your own private profile and sync live across devices.';
         if (signInPanel) signInPanel.classList.remove('hidden');
         if (signedInActions) signedInActions.classList.add('hidden');
         if (badgeIcon) {
@@ -3278,10 +3234,32 @@
           }
 
           if (currentCloudUser) {
-            updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : 'Cloud Synced');
+            // Switch local storage namespace to this specific user's UID so every user gets their own isolated profile
+            loadFromStorage(currentCloudUser.uid, currentCloudUser);
+            if (pendingNewAccountProfile) {
+              userProfile = {
+                ...userProfile,
+                ...pendingNewAccountProfile,
+                email: currentCloudUser.email || '',
+                profileCompleted: true
+              };
+              pendingNewAccountProfile = null;
+              saveToStorage();
+            }
+            applyProfileToUI();
+            applySettingsToUI();
+            renderAll();
+
+            const shortName = (userProfile.associateName || '').split(' ')[0];
+            updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
             refreshCloudModalUI();
             await attachFirestoreUserListener(currentCloudUser.uid);
           } else {
+            // Revert to isolated guest profile on sign-out so previous user's data is not leaked
+            loadFromStorage('guest', null);
+            applyProfileToUI();
+            applySettingsToUI();
+            renderAll();
             updateCloudHeaderStatus('local', 'Local Mode — Sign in to Sync');
             refreshCloudModalUI();
           }
@@ -3304,26 +3282,57 @@
       try {
         const snap = await docRef.get();
         const hasLocalRecords = orders.length > 0 || pipeline.length > 0 || tasks.length > 0;
+        const guestOrders = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.ORDERS}_guest`) || '[]');
+        const guestPipeline = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.PIPELINE}_guest`) || '[]');
+        const guestTasks = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.TASKS}_guest`) || '[]');
+        const hasGuestRecords = (guestOrders.length + guestPipeline.length + guestTasks.length) > 0;
+
         if (!snap.exists) {
-          await pushStateToFirestore(true);
+          // Brand new user account in Firestore: seed with their own fresh profile
+          if (!userProfile.profileCompleted) {
+            userProfile = getDefaultProfile(currentCloudUser);
+          }
+          applyProfileToUI();
+          await pushStateToFirestore(false);
+          closeCloudSyncModal();
+          if (!userProfile.profileCompleted && !currentCloudUser.isAnonymous) {
+            openProfileModal(true);
+          } else {
+            showToast(`Welcome, ${userProfile.associateName}! Your personal tracker is ready.`, 'success');
+          }
         } else {
           const remoteData = snap.data() || {};
           const remoteHasRecords = (remoteData.orders?.length || 0) > 0 ||
             (remoteData.pipeline?.length || 0) > 0 ||
             (remoteData.tasks?.length || 0) > 0;
 
-          if (hasLocalRecords && remoteHasRecords) {
+          if (hasLocalRecords && remoteHasRecords && JSON.stringify(orders) !== JSON.stringify(remoteData.orders || [])) {
             pendingCloudMigrationDoc = remoteData;
             const promptEl = document.getElementById('cloudMigrationPrompt');
             const msgEl = document.getElementById('cloudMigrationMessage');
             if (msgEl) {
-              msgEl.textContent = `This device has ${orders.length} orders & ${pipeline.length} leads, while your cloud account has ${remoteData.orders?.length || 0} orders & ${remoteData.pipeline?.length || 0} leads. How would you like to sync?`;
+              msgEl.textContent = `This device cache has ${orders.length} orders & ${pipeline.length} leads, while your cloud profile has ${remoteData.orders?.length || 0} orders & ${remoteData.pipeline?.length || 0} leads. How would you like to sync?`;
             }
             if (promptEl) promptEl.classList.remove('hidden');
-          } else if (remoteHasRecords) {
+          } else if (remoteHasRecords || remoteData.profile) {
             applyRemoteTrackerData(remoteData);
           } else if (hasLocalRecords) {
             await pushStateToFirestore(true);
+          } else if (hasGuestRecords && !remoteHasRecords) {
+            // Offer to import un-signed-in guest data into this new user's profile
+            pendingCloudMigrationDoc = {
+              orders: guestOrders,
+              pipeline: guestPipeline,
+              tasks: guestTasks,
+              settings,
+              profile: userProfile
+            };
+            const promptEl = document.getElementById('cloudMigrationPrompt');
+            const msgEl = document.getElementById('cloudMigrationMessage');
+            if (msgEl) {
+              msgEl.textContent = `Your cloud profile is empty, and there are ${guestOrders.length} orders & ${guestPipeline.length} leads saved locally on this browser. Would you like to import them into your new profile or keep your profile clean?`;
+            }
+            if (promptEl) promptEl.classList.remove('hidden');
           }
         }
 
@@ -3358,13 +3367,26 @@
         if (data.settings && typeof data.settings === 'object') {
           settings = { ...getDefaultSettings(), ...data.settings };
         }
-        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-        localStorage.setItem(STORAGE_KEYS.PIPELINE, JSON.stringify(pipeline));
-        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        if (data.profile && typeof data.profile === 'object') {
+          userProfile = { ...getDefaultProfile(currentCloudUser), ...data.profile };
+        } else if (data.associate || data.store) {
+          userProfile = {
+            ...getDefaultProfile(currentCloudUser),
+            associateName: data.associate || getDefaultProfile(currentCloudUser).associateName,
+            profileCompleted: true
+          };
+        }
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), JSON.stringify(orders));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), JSON.stringify(pipeline));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), JSON.stringify(tasks));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), JSON.stringify(settings));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE), JSON.stringify(userProfile));
+        applyProfileToUI();
         applySettingsToUI();
         renderAll();
-        updateCloudHeaderStatus('synced', currentCloudUser?.isAnonymous ? 'Cloud Session Active' : 'Cloud Synced');
+        refreshCloudModalUI();
+        const shortName = (userProfile.associateName || '').split(' ')[0];
+        updateCloudHeaderStatus('synced', currentCloudUser?.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
       } finally {
         isApplyingRemoteSync = false;
       }
@@ -3374,20 +3396,24 @@
       if (isApplyingRemoteSync || !firestoreDb || !currentCloudUser) return;
       try {
         const payload = {
-          associate: 'Tyler Steele',
-          store: 'Store #02 – Fridley, MN',
+          uid: currentCloudUser.uid,
+          email: currentCloudUser.email || userProfile.email || '',
+          associate: userProfile.associateName || 'Sales Associate',
+          store: getFormattedStoreBadge(),
           updatedAt: new Date().toISOString(),
           lastDeviceClientId: getDeviceClientId(),
+          profile: userProfile,
           settings,
           orders,
           pipeline,
           tasks
         };
         await getUserTrackerDocRef(currentCloudUser.uid).set(payload, { merge: true });
-        updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : 'Cloud Synced');
+        const shortName = (userProfile.associateName || '').split(' ')[0];
+        updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
         const lbl = document.getElementById('workspaceSyncLabel');
         if (lbl) lbl.textContent = `Synced to cloud at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-        if (notify) showToast('Synced workspace to cloud.', 'success');
+        if (notify) showToast('Synced your personal profile & tracker to cloud.', 'success');
       } catch (err) {
         console.error('Firestore push error:', err);
         updateCloudHeaderStatus('error', 'Sync Paused');
@@ -3432,7 +3458,7 @@
     function openCloudSyncModal() {
       const textarea = document.getElementById('customFirebaseConfigInput');
       if (textarea) {
-        textarea.value = localStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG) || '';
+        textarea.value = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG)) || '';
       }
       refreshCloudModalUI();
       document.getElementById('cloudSyncModal').classList.remove('hidden');
@@ -3447,7 +3473,7 @@
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
         await firebaseAuth.signInWithPopup(provider);
-        showToast('Signed in with Google for cloud sync!', 'success');
+        showToast('Signed in with Google — loading your personal profile!', 'success');
       } catch (err) {
         console.error('Google sign-in error:', err);
         showToast(`Google sign-in failed: ${err.message}`, 'error');
@@ -3470,17 +3496,41 @@
       if (!firebaseAuth) return showToast('Firebase Auth is not initialized.', 'error');
       const email = document.getElementById('cloudAuthEmail')?.value.trim();
       const password = document.getElementById('cloudAuthPassword')?.value || '';
+      const rawName = document.getElementById('cloudAuthDisplayName')?.value.trim() || '';
+      const rawStore = document.getElementById('cloudAuthStoreInfo')?.value.trim() || '';
       if (!email || !password) return;
 
       try {
         if (emailAuthMode === 'register') {
-          await firebaseAuth.createUserWithEmailAndPassword(email, password);
-          showToast('Created cloud account and connected sync!', 'success');
+          let storeNum = '#02';
+          let storeLoc = 'Fridley, MN';
+          if (rawStore) {
+            const parts = rawStore.split(/[-–—]/);
+            if (parts.length >= 2) {
+              storeNum = parts[0].replace(/store/i, '').trim() || '#02';
+              storeLoc = parts.slice(1).join('-').trim() || 'Fridley, MN';
+            } else {
+              storeLoc = rawStore;
+            }
+          }
+          pendingNewAccountProfile = {
+            associateName: rawName || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            storeNumber: storeNum,
+            storeLocation: storeLoc,
+            email,
+            profileCompleted: Boolean(rawName)
+          };
+          const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
+          if (rawName && cred.user && typeof cred.user.updateProfile === 'function') {
+            await cred.user.updateProfile({ displayName: rawName });
+          }
+          showToast('Created your new personal cloud account!', 'success');
         } else {
           await firebaseAuth.signInWithEmailAndPassword(email, password);
-          showToast('Signed in to cloud account!', 'success');
+          showToast('Signed in to your personal cloud profile!', 'success');
         }
       } catch (err) {
+        pendingNewAccountProfile = null;
         console.error('Email auth error:', err);
         showToast(err.message || 'Authentication failed.', 'error');
       }
@@ -3490,7 +3540,7 @@
       if (!firebaseAuth) return;
       try {
         await firebaseAuth.signOut();
-        showToast('Signed out of cloud sync (local data kept).', 'info');
+        showToast('Signed out — switched back to local guest workspace.', 'info');
       } catch (err) {
         showToast(`Sign-out error: ${err.message}`, 'error');
       }
@@ -3504,7 +3554,7 @@
         if (!parsed.apiKey || !parsed.projectId) {
           return showToast('Config JSON must include at least apiKey and projectId.', 'warning');
         }
-        localStorage.setItem(STORAGE_KEYS.FIREBASE_CONFIG, JSON.stringify(parsed, null, 2));
+        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG), JSON.stringify(parsed, null, 2));
         showToast('Saved custom Firebase configuration. Reloading...', 'success');
         setTimeout(() => window.location.reload(), 500);
       } catch (err) {
@@ -3513,7 +3563,7 @@
     }
 
     function clearCustomFirebaseConfig() {
-      localStorage.removeItem(STORAGE_KEYS.FIREBASE_CONFIG);
+      localStorage.removeItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG));
       showToast('Reset to default Firebase project. Reloading...', 'info');
       setTimeout(() => window.location.reload(), 500);
     }

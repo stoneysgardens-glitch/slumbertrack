@@ -269,7 +269,7 @@
             <div class="mt-4 flex items-baseline justify-between">
               <div>
                 <span class="text-2xl sm:text-3xl font-extrabold text-slate-900" id="mtdSalesDisplay">$0.00</span>
-                <span class="text-xs text-slate-500 ml-1.5">completed MTD</span>
+                <span class="text-xs text-slate-500 ml-1.5">completed MTD (excl. tax)</span>
               </div>
               <span id="monthlyPctBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#1E3A5F]">0.0%</span>
             </div>
@@ -281,7 +281,7 @@
             </div>
             <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-medium">
               <span id="monthlyRemainingText">$100,000.00 remaining to target</span>
-              <span>Paid orders in selected month</span>
+              <span>Subtotal + Delivery + Protection (Paid)</span>
             </div>
           </div>
         </div>
@@ -325,65 +325,83 @@
             </div>
             <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-medium">
               <span id="dailyRemainingText">$5,000.00 remaining today</span>
-              <span>Paid orders on active date</span>
+              <span>Subtotal + Delivery + Protection (Paid)</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 6 Summary KPI Cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+      <!-- 8 Summary KPI Cards (Includes Goal Volume, Delivery $, Protection $, Tax $) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
           <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Total Orders</span>
-            <i class="fa-solid fa-receipt text-slate-400"></i>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Total Orders</span>
+            <i class="fa-solid fa-receipt text-slate-400 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpiTotalOrders">0</p>
+          <p class="text-lg sm:text-xl font-extrabold text-slate-900" id="kpiTotalOrders">0</p>
           <p class="text-[11px] text-slate-500 mt-0.5" id="kpiPaidOrdersSub">0 paid in full</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
           <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Total Revenue</span>
-            <i class="fa-solid fa-sack-dollar text-emerald-500"></i>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Goal Volume</span>
+            <i class="fa-solid fa-sack-dollar text-emerald-500 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpiTotalRevenue">$0.00</p>
-          <p class="text-[11px] text-emerald-600 font-medium mt-0.5" id="kpiClosedRevenueSub">$0.00 paid</p>
+          <p class="text-lg sm:text-xl font-extrabold text-slate-900" id="kpiGoalRevenue">$0.00</p>
+          <p class="text-[11px] text-emerald-600 font-medium mt-0.5" id="kpiGrandTotalSub">Grand: $0.00</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-          <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Avg Order Value</span>
-            <i class="fa-solid fa-tag text-blue-500"></i>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-blue-200/80 bg-blue-50/20">
+          <div class="flex items-center justify-between text-blue-600 mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider">Delivery $</span>
+            <i class="fa-solid fa-truck text-blue-500 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpiAvgOrder">$0.00</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">Per logged ticket</p>
+          <p class="text-lg sm:text-xl font-extrabold text-[#1E3A5F]" id="kpiDeliveryTotal">$0.00</p>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="kpiDeliveryPaidSub">$0.00 paid</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-          <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Active Leads</span>
-            <i class="fa-solid fa-users text-amber-500"></i>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200/80 bg-emerald-50/20">
+          <div class="flex items-center justify-between text-emerald-700 mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider">Protection $</span>
+            <i class="fa-solid fa-shield-halved text-emerald-600 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpiActiveLeads">0</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">Open showroom ups</p>
+          <p class="text-lg sm:text-xl font-extrabold text-emerald-800" id="kpiProtectionTotal">$0.00</p>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="kpiProtectionAttachSub">0% attach rate</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
           <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Pipeline Value</span>
-            <i class="fa-solid fa-funnel-dollar text-indigo-500"></i>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Tax Collected</span>
+            <i class="fa-solid fa-landmark text-slate-400 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpiPipelineValue">$0.00</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">Open quotes & budgets</p>
+          <p class="text-lg sm:text-xl font-extrabold text-slate-700" id="kpiTaxTotal">$0.00</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Excluded from goal</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
           <div class="flex items-center justify-between text-slate-400 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider">Conversions</span>
-            <i class="fa-solid fa-trophy text-emerald-600"></i>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Avg Goal Ticket</span>
+            <i class="fa-solid fa-tag text-blue-500 text-xs"></i>
           </div>
-          <p class="text-xl sm:text-2xl font-extrabold text-emerald-700" id="kpiConversions">0</p>
+          <p class="text-lg sm:text-xl font-extrabold text-slate-900" id="kpiAvgOrder">$0.00</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Excl. tax per ticket</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between text-slate-400 mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider">Active Leads</span>
+            <i class="fa-solid fa-users text-amber-500 text-xs"></i>
+          </div>
+          <p class="text-lg sm:text-xl font-extrabold text-slate-900" id="kpiActiveLeads">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="kpiPipelineSub">$0.00 pipeline</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between text-slate-400 mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider">Conversions</span>
+            <i class="fa-solid fa-trophy text-emerald-600 text-xs"></i>
+          </div>
+          <p class="text-lg sm:text-xl font-extrabold text-emerald-700" id="kpiConversions">0</p>
           <p class="text-[11px] text-slate-500 mt-0.5">Pipeline to order</p>
         </div>
       </div>
@@ -483,11 +501,17 @@
                 <th onclick="sortOrders('subtotal')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
                   Subtotal <i class="fa-solid fa-sort ml-1 opacity-70"></i>
                 </th>
-                <th onclick="sortOrders('taxFees')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
-                  Tax / Fees <i class="fa-solid fa-sort ml-1 opacity-70"></i>
+                <th onclick="sortOrders('deliveryFee')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
+                  Delivery <i class="fa-solid fa-sort ml-1 opacity-70"></i>
+                </th>
+                <th onclick="sortOrders('protectionPlan')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
+                  Protection <i class="fa-solid fa-sort ml-1 opacity-70"></i>
+                </th>
+                <th onclick="sortOrders('taxAmount')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
+                  Tax <i class="fa-solid fa-sort ml-1 opacity-70"></i>
                 </th>
                 <th onclick="sortOrders('totalCost')" class="px-3.5 py-3.5 text-right cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
-                  Total Cost <i class="fa-solid fa-sort ml-1 opacity-70"></i>
+                  Grand Total <i class="fa-solid fa-sort ml-1 opacity-70"></i>
                 </th>
                 <th onclick="sortOrders('status')" class="px-3.5 py-3.5 cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
                   Status <i class="fa-solid fa-sort ml-1 opacity-70"></i>
@@ -765,18 +789,35 @@
           <textarea id="orderItemsInput" rows="2" required placeholder="List furniture models, SKUs, protection plans, etc." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none"></textarea>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Subtotal ($) <span class="text-rose-500">*</span></label>
-            <input type="number" id="orderSubtotalInput" step="0.01" min="0" required oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Subtotal ($) <span class="text-rose-500">*</span></label>
+              <input type="number" id="orderSubtotalInput" step="0.01" min="0" required oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-blue-800 mb-1">Delivery ($)</label>
+              <input type="number" id="orderDeliveryFeeInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-blue-200 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-800 mb-1">Protection Plan ($)</label>
+              <input type="number" id="orderProtectionInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-emerald-200 rounded-xl focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tax ($)</label>
+              <input type="number" id="orderTaxInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Tax / Delivery / Fees ($)</label>
-            <input type="number" id="orderTaxInput" step="0.01" min="0" oninput="recalcOrderTotal()" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:border-[#1E3A5F] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Total Cost ($)</label>
-            <input type="number" id="orderTotalInput" step="0.01" readonly class="w-full px-3 py-2 text-sm font-extrabold text-[#1E3A5F] bg-blue-50/70 border border-blue-200 rounded-xl focus:outline-none" value="0.00" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-800 mb-1">Goal-Eligible Sales (Subtotal + Delivery + Protection)</label>
+              <input type="number" id="orderGoalEligibleInput" step="0.01" readonly class="w-full px-3 py-2 text-sm font-extrabold text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-xl focus:outline-none" value="0.00" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#1E3A5F] mb-1">Grand Total (Includes Tax)</label>
+              <input type="number" id="orderTotalInput" step="0.01" readonly class="w-full px-3 py-2 text-sm font-extrabold text-[#1E3A5F] bg-blue-50/80 border border-blue-200 rounded-xl focus:outline-none" value="0.00" />
+            </div>
           </div>
         </div>
 
@@ -800,92 +841,19 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
-          <button type="button" onclick="closeOrderModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-            Cancel
-          </button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E3A5F] hover:bg-[#2B547E] text-white shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-check mr-1.5"></i> Save Sales Order
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL 2: ADD / EDIT PIPELINE LEAD -->
-  <div id="leadModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden my-auto animate-fade">
-      <div class="bg-[#2B547E] text-white px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-user-plus text-amber-300"></i>
-          <h3 id="leadModalTitle" class="text-base font-bold">Add Customer Pipeline Lead</h3>
-        </div>
-        <button onclick="closeLeadModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-
-      <form id="leadForm" onsubmit="saveLeadForm(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-        <input type="hidden" id="leadEditId" />
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Name <span class="text-rose-500">*</span></label>
-            <input type="text" id="leadNameInput" required placeholder="Customer full name or Walk-In" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
-            <input type="text" id="leadPhoneInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
-            <input type="text" id="leadEmailInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Address / Zip Code</label>
-            <input type="text" id="leadAddressInput" placeholder="Defaults to N/A if blank" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Interest / Items Looking At <span class="text-rose-500">*</span></label>
-          <input type="text" id="leadInterestInput" required placeholder="e.g. Sectional, dining set, mattress, SKU..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Budget / Quote ($)</label>
-            <input type="number" id="leadBudgetInput" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Last Interaction Date</label>
-            <input type="date" id="leadDateInput" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Pipeline Status</label>
-            <select id="leadStatusInput" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none">
-              <option value="Prospect">Prospect</option>
-              <option value="Following Up">Following Up</option>
-              <option value="Quote Sent">Quote Sent</option>
-              <option value="Converted">Converted</option>
-              <option value="Lost">Lost</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Associate Notes</label>
-          <textarea id="leadNotesInput" rows="2" placeholder="Price drop requests, fabric preferences, room measurements, credit notes..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#2B547E] focus:outline-none"></textarea>
-        </div>
-
-        <div>
-          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl">
-            <input type="checkbox" id="leadContactedCheckbox" class="w-4 h-4 text-[#2B547E] rounded border-slate-300 cursor-pointer" />
-            <span class="text-xs sm:text-sm font-semibold text-slate-700">Customer has been contacted / followed up with</span>
+        <!-- Split Sale Option (50% Goal Credit) -->
+        <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="orderSplitCheckbox" onchange="recalcOrderTotal()" class="w-4 h-4 text-purple-600 rounded border-slate-300 focus:ring-purple-500 cursor-pointer" />
+            <div>
+              <span class="text-xs sm:text-sm font-bold text-purple-950 block">Split Sale (50% Goal Credit)</span>
+              <span class="text-[11px] text-purple-700">Only half (50%) of this order's total counts toward your Daily & Monthly goals.</span>
+            </div>
           </label>
+          <div id="orderSplitPreviewBox" class="hidden text-right bg-white px-3 py-1.5 rounded-lg border border-purple-200 shrink-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">Your 50% Credit</span>
+            <span id="orderSplitCreditAmount" class="text-sm font-extrabold text-purple-900">$0.00</span>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
@@ -1838,166 +1806,46 @@
       return num.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
     }
 
+    function getOrderSubtotal(o) {
+      return Number(o.subtotal) || 0;
+    }
+
+    function getOrderDelivery(o) {
+      return Number(o.deliveryFee) || 0;
+    }
+
+    function getOrderProtection(o) {
+      return Number(o.protectionPlan) || 0;
+    }
+
+    function getOrderTax(o) {
+      // Backward-compatible fallback if older records only stored taxFees
+      if (o.taxAmount !== undefined && o.taxAmount !== null) return Number(o.taxAmount) || 0;
+      return Number(o.taxFees) || 0;
+    }
+
+    function getOrderGoalEligibleTotal(o) {
+      return Number((getOrderSubtotal(o) + getOrderDelivery(o) + getOrderProtection(o)).toFixed(2));
+    }
+
+    function getOrderGrandTotal(o) {
+      return Number((getOrderGoalEligibleTotal(o) + getOrderTax(o)).toFixed(2));
+    }
+
     function cleanNA(val) {
-      if (!val || String(val).trim() === '') return 'N/A';
-      return String(val).trim();
-    }
-
-    function escapeHTML(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function updateLiveClock() {
-      const el = document.getElementById('headerClock');
-      if (!el) return;
-      const now = new Date();
-      el.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-    }
-
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toastContainer');
-      const toast = document.createElement('div');
-      const styles = {
-        success: 'bg-slate-900 text-white border-emerald-500',
-        info: 'bg-slate-900 text-white border-blue-400',
-        warning: 'bg-amber-950 text-amber-100 border-amber-400'
-      };
-      const icons = {
-        success: '<i class="fa-solid fa-circle-check text-emerald-400"></i>',
-        info: '<i class="fa-solid fa-circle-info text-blue-400"></i>',
-        warning: '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i>'
-      };
-      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs sm:text-sm font-medium animate-fade ${styles[type] || styles.success}`;
-      toast.innerHTML = `${icons[type] || icons.success}<span>${escapeHTML(message)}</span>`;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(6px)';
-        toast.style.transition = 'all 0.25s ease';
-        setTimeout(() => toast.remove(), 260);
-      }, 3400);
-    }
-
-    // =========================================================================
-    // GOAL CARDS & DASHBOARD CALCULATIONS
-    // =========================================================================
-    function applySettingsToUI() {
-      document.getElementById('monthlyGoalInput').value = settings.monthlyGoal;
-      document.getElementById('dailyGoalInput').value = settings.dailyGoal;
-      document.getElementById('trackerDateInput').value = settings.activeDate;
-
-      const banner = document.getElementById('upcomingTasksBanner');
-      if (settings.showQuickTasksBanner !== false) {
-        banner.classList.remove('hidden');
-      } else {
-        banner.classList.add('hidden');
-      }
-
-      const section = document.getElementById('goalDashboardSection');
-      const btn = document.getElementById('toggleGoalCardsBtn');
-      const knob = document.getElementById('toggleGoalCardsKnob');
-
-      if (settings.showGoalCards) {
-        section.classList.remove('hidden');
-        btn.setAttribute('aria-checked', 'true');
-        btn.classList.remove('bg-slate-300');
-        btn.classList.add('bg-[#1E3A5F]');
-        knob.classList.remove('translate-x-0');
-        knob.classList.add('translate-x-5');
-      } else {
-        section.classList.add('hidden');
-        btn.setAttribute('aria-checked', 'false');
-        btn.classList.remove('bg-[#1E3A5F]');
-        btn.classList.add('bg-slate-300');
-        knob.classList.remove('translate-x-5');
-        knob.classList.add('translate-x-0');
-      }
-    }
-
-    function toggleUpcomingTasksBanner() {
-      settings.showQuickTasksBanner = settings.showQuickTasksBanner === false ? true : false;
-      saveToStorage();
-      applySettingsToUI();
-    }
-
-    function toggleGoalCards() {
-      settings.showGoalCards = !settings.showGoalCards;
-      saveToStorage();
-      applySettingsToUI();
-    }
-
-    function handleTrackerDateChange(newDate) {
-      if (!newDate) return;
-      settings.activeDate = newDate;
-      selectedCalendarDate = newDate;
-      const [y, m] = newDate.split('-').map(Number);
-      if (y && m) {
-        calendarViewYear = y;
-        calendarViewMonth = m - 1;
-      }
-      saveToStorage();
-      renderAll();
-      showToast(`Active tracker date updated to ${newDate}.`, 'info');
-    }
-
-    function setTodayToCurrentDate() {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const todayStr = `${yyyy}-${mm}-${dd}`;
-      settings.activeDate = todayStr;
-      selectedCalendarDate = todayStr;
-      calendarViewYear = yyyy;
-      calendarViewMonth = now.getMonth();
-      document.getElementById('trackerDateInput').value = todayStr;
-      saveToStorage();
-      renderAll();
-      showToast(`Active date set to today (${todayStr}).`, 'success');
-    }
-
-    function updateGoalTargets() {
-      const mVal = parseFloat(document.getElementById('monthlyGoalInput').value);
-      const dVal = parseFloat(document.getElementById('dailyGoalInput').value);
-      settings.monthlyGoal = isNaN(mVal) || mVal < 0 ? 100000 : mVal;
-      settings.dailyGoal = isNaN(dVal) || dVal < 0 ? 5000 : dVal;
-      saveToStorage();
-      updateDashboardMetrics();
-      showToast('Sales goal targets updated.', 'success');
-    }
-
-    function updateDashboardMetrics() {
-      const activeDate = settings.activeDate || getLocalTodayISO();
-      const activeMonthPrefix = activeDate.slice(0, 7); // YYYY-MM
-
-      // Parse friendly month name
-      const [yStr, mStr] = activeMonthPrefix.split('-');
-      const monthDateObj = new Date(Number(yStr), Number(mStr) - 1, 1);
-      const friendlyMonth = isNaN(monthDateObj.getTime())
-        ? activeMonthPrefix
-        : monthDateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-
-      document.getElementById('monthlyPeriodLabel').textContent = `${friendlyMonth} (Paid in Full ✓)`;
-      document.getElementById('dailyDateLabel').textContent = `Selected Date: ${activeDate}`;
-
+// ... existing code ... -->
       // Filter valid (non-cancelled) orders
       const activeOrders = orders.filter(o => o.status !== 'Cancelled');
       const paidOrders = activeOrders.filter(o => o.paidInFull);
 
-      // Monthly completed sales (Paid in Full in activeMonthPrefix)
+      // Monthly completed sales (Subtotal + Delivery + Protection Plan, Paid in Full, excluding Tax)
       const mtdCompleted = paidOrders
         .filter(o => (o.orderDate || '').startsWith(activeMonthPrefix))
-        .reduce((sum, o) => sum + (Number(o.totalCost) || 0), 0);
+        .reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
 
-      // Daily completed sales (Paid in Full on activeDate)
+      // Daily completed sales (Subtotal + Delivery + Protection Plan, Paid in Full, excluding Tax)
       const dailyOrdersList = paidOrders.filter(o => o.orderDate === activeDate);
-      const dailyCompleted = dailyOrdersList.reduce((sum, o) => sum + (Number(o.totalCost) || 0), 0);
+      const dailyCompleted = dailyOrdersList.reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
 
       // Monthly Goal UI
       const mTarget = settings.monthlyGoal || 100000;
@@ -2022,11 +1870,17 @@
       document.getElementById('dailyRemainingText').textContent =
         dRemaining === 0 ? 'Daily goal crushed!' : `${formatCurrency(dRemaining)} remaining today`;
 
-      // Overall KPI Cards
+      // Overall KPI Cards (Goal Volume, Delivery $, Protection $, Tax $)
       const totalOrdersCount = activeOrders.length;
-      const totalRevenue = activeOrders.reduce((sum, o) => sum + (Number(o.totalCost) || 0), 0);
-      const closedRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.totalCost) || 0), 0);
-      const avgOrder = totalOrdersCount > 0 ? totalRevenue / totalOrdersCount : 0;
+      const totalGoalRevenue = activeOrders.reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
+      const totalGrandRevenue = activeOrders.reduce((sum, o) => sum + getOrderGrandTotal(o), 0);
+      const totalDeliveryDollars = activeOrders.reduce((sum, o) => sum + getOrderDelivery(o), 0);
+      const paidDeliveryDollars = paidOrders.reduce((sum, o) => sum + getOrderDelivery(o), 0);
+      const totalProtectionDollars = activeOrders.reduce((sum, o) => sum + getOrderProtection(o), 0);
+      const ordersWithProtection = activeOrders.filter(o => getOrderProtection(o) > 0).length;
+      const protectionAttachPct = totalOrdersCount > 0 ? ((ordersWithProtection / totalOrdersCount) * 100).toFixed(0) : '0';
+      const totalTaxCollected = activeOrders.reduce((sum, o) => sum + getOrderTax(o), 0);
+      const avgOrder = totalOrdersCount > 0 ? totalGoalRevenue / totalOrdersCount : 0;
 
       const activeLeadsList = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
       const pipelineValue = activeLeadsList.reduce((sum, l) => sum + (Number(l.budgetAmount) || 0), 0);
@@ -2034,11 +1888,16 @@
 
       document.getElementById('kpiTotalOrders').textContent = totalOrdersCount;
       document.getElementById('kpiPaidOrdersSub').textContent = `${paidOrders.length} paid in full (✓)`;
-      document.getElementById('kpiTotalRevenue').textContent = formatCurrency(totalRevenue);
-      document.getElementById('kpiClosedRevenueSub').textContent = `${formatCurrency(closedRevenue)} paid`;
+      document.getElementById('kpiGoalRevenue').textContent = formatCurrency(totalGoalRevenue);
+      document.getElementById('kpiGrandTotalSub').textContent = `Grand: ${formatCurrency(totalGrandRevenue)}`;
+      document.getElementById('kpiDeliveryTotal').textContent = formatCurrency(totalDeliveryDollars);
+      document.getElementById('kpiDeliveryPaidSub').textContent = `${formatCurrency(paidDeliveryDollars)} paid`;
+      document.getElementById('kpiProtectionTotal').textContent = formatCurrency(totalProtectionDollars);
+      document.getElementById('kpiProtectionAttachSub').textContent = `${protectionAttachPct}% attach (${ordersWithProtection}/${totalOrdersCount})`;
+      document.getElementById('kpiTaxTotal').textContent = formatCurrency(totalTaxCollected);
       document.getElementById('kpiAvgOrder').textContent = formatCurrency(avgOrder);
       document.getElementById('kpiActiveLeads').textContent = activeLeadsList.length;
-      document.getElementById('kpiPipelineValue').textContent = formatCurrency(pipelineValue);
+      document.getElementById('kpiPipelineSub').textContent = `${formatCurrency(pipelineValue)} pipeline`;
       document.getElementById('kpiConversions').textContent = conversionsCount;
 
       // Tab badges & task header counts
@@ -2144,8 +2003,16 @@
 
       // Sort filtered array
       filtered.sort((a, b) => {
-        let valA = a[sortState.key];
-        let valB = b[sortState.key];
+        const getSortVal = (item, k) => {
+          if (k === 'deliveryFee') return getOrderDelivery(item);
+          if (k === 'protectionPlan') return getOrderProtection(item);
+          if (k === 'taxAmount') return getOrderTax(item);
+          if (k === 'totalCost') return getOrderGrandTotal(item);
+          if (k === 'subtotal') return getOrderSubtotal(item);
+          return item[k];
+        };
+        let valA = getSortVal(a, sortState.key);
+        let valB = getSortVal(b, sortState.key);
 
         if (typeof valA === 'number' && typeof valB === 'number') {
           return sortState.dir === 'asc' ? valA - valB : valB - valA;
@@ -2170,6 +2037,13 @@
       tbody.innerHTML = filtered.map((order, idx) => {
         const rowBg = idx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white';
         const statusClass = getStatusBadgeClasses(order.status);
+        const subVal = getOrderSubtotal(order);
+        const delVal = getOrderDelivery(order);
+        const protVal = getOrderProtection(order);
+        const taxVal = getOrderTax(order);
+        const grandVal = getOrderGrandTotal(order);
+        const goalVal = getOrderGoalEligibleTotal(order);
+
         const paidBadge = order.paidInFull
           ? `<button onclick="toggleOrderPayment('${order.id}')" title="Paid in Full ($0 Balance Due) — Click to toggle" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-extrabold text-sm border border-emerald-300 transition cursor-pointer">✓</button>`
           : `<button onclick="toggleOrderPayment('${order.id}')" title="Pending Quote / Balance Due — Click to mark Paid in Full" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-sm border border-amber-300 transition cursor-pointer">—</button>`;
@@ -2184,9 +2058,11 @@
             <td class="px-3.5 py-3 text-slate-600 whitespace-nowrap">${escapeHTML(cleanNA(order.email))}</td>
             <td class="px-3.5 py-3 text-slate-600 max-w-[200px] truncate" title="${escapeHTML(cleanNA(order.address))}">${escapeHTML(cleanNA(order.address))}</td>
             <td class="px-3.5 py-3 text-slate-700 leading-snug min-w-[240px]">${escapeHTML(order.itemsPurchased)}</td>
-            <td class="px-3.5 py-3 text-right font-medium text-slate-700 whitespace-nowrap">${formatCurrency(order.subtotal)}</td>
-            <td class="px-3.5 py-3 text-right text-slate-600 whitespace-nowrap">${formatCurrency(order.taxFees)}</td>
-            <td class="px-3.5 py-3 text-right font-extrabold text-slate-900 whitespace-nowrap">${formatCurrency(order.totalCost)}</td>
+            <td class="px-3.5 py-3 text-right font-medium text-slate-700 whitespace-nowrap">${formatCurrency(subVal)}</td>
+            <td class="px-3.5 py-3 text-right font-medium text-blue-700 whitespace-nowrap">${formatCurrency(delVal)}</td>
+            <td class="px-3.5 py-3 text-right font-medium text-emerald-700 whitespace-nowrap">${formatCurrency(protVal)}</td>
+            <td class="px-3.5 py-3 text-right text-slate-500 whitespace-nowrap">${formatCurrency(taxVal)}</td>
+            <td class="px-3.5 py-3 text-right font-extrabold text-slate-900 whitespace-nowrap" title="Goal-eligible amount (excl. tax): ${formatCurrency(goalVal)}">${formatCurrency(grandVal)}</td>
             <td class="px-3.5 py-3 whitespace-nowrap">
               <select onchange="updateOrderStatus('${order.id}', this.value)" class="text-xs font-semibold rounded-full px-2.5 py-1 border ${statusClass} focus:outline-none cursor-pointer">
                 <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
@@ -2235,6 +2111,21 @@
       );
     }
 
+    function toggleOrderSplit(orderId) {
+      const target = orders.find(o => o.id === orderId);
+      if (!target) return;
+      target.isSplit = !target.isSplit;
+      saveToStorage();
+      renderAll();
+      const halfCredit = formatCurrency(getOrderCreditedTotal(target));
+      showToast(
+        target.isSplit
+          ? `Order ${target.orderNumber} set to 50/50 Split Sale (${halfCredit} credited to goals).`
+          : `Order ${target.orderNumber} set to Full 100% Sale (${formatCurrency(target.totalCost)}).`,
+        'info'
+      );
+    }
+
     function confirmDeleteOrder(orderId) {
       const target = orders.find(o => o.id === orderId);
       if (!target) return;
@@ -2275,8 +2166,15 @@
 
     function recalcOrderTotal() {
       const sub = parseFloat(document.getElementById('orderSubtotalInput').value) || 0;
+      const delivery = parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0;
+      const protection = parseFloat(document.getElementById('orderProtectionInput').value) || 0;
       const tax = parseFloat(document.getElementById('orderTaxInput').value) || 0;
-      document.getElementById('orderTotalInput').value = (sub + tax).toFixed(2);
+
+      const goalEligible = sub + delivery + protection;
+      const grandTotal = goalEligible + tax;
+
+      document.getElementById('orderGoalEligibleInput').value = goalEligible.toFixed(2);
+      document.getElementById('orderTotalInput').value = grandTotal.toFixed(2);
     }
 
     function openOrderModal(orderId = null, prefillLead = null) {
@@ -2300,9 +2198,11 @@
         document.getElementById('orderEmailInput').value = existing.email === 'N/A' ? '' : existing.email;
         document.getElementById('orderAddressInput').value = existing.address === 'N/A' ? '' : existing.address;
         document.getElementById('orderItemsInput').value = existing.itemsPurchased;
-        document.getElementById('orderSubtotalInput').value = existing.subtotal;
-        document.getElementById('orderTaxInput').value = existing.taxFees;
-        document.getElementById('orderTotalInput').value = Number(existing.totalCost).toFixed(2);
+        document.getElementById('orderSubtotalInput').value = getOrderSubtotal(existing);
+        document.getElementById('orderDeliveryFeeInput').value = getOrderDelivery(existing);
+        document.getElementById('orderProtectionInput').value = getOrderProtection(existing);
+        document.getElementById('orderTaxInput').value = getOrderTax(existing);
+        recalcOrderTotal();
         document.getElementById('orderStatusInput').value = existing.status;
         document.getElementById('orderPaidCheckbox').checked = Boolean(existing.paidInFull);
       } else if (prefillLead) {
@@ -2320,6 +2220,8 @@
         document.getElementById('orderAddressInput').value = prefillLead.address === 'N/A' ? '' : prefillLead.address;
         document.getElementById('orderItemsInput').value = prefillLead.interest;
         document.getElementById('orderSubtotalInput').value = prefillLead.budgetAmount > 0 ? prefillLead.budgetAmount.toFixed(2) : '';
+        document.getElementById('orderDeliveryFeeInput').value = '0.00';
+        document.getElementById('orderProtectionInput').value = '0.00';
         document.getElementById('orderTaxInput').value = '0.00';
         recalcOrderTotal();
         document.getElementById('orderStatusInput').value = 'Confirmed';
@@ -2330,6 +2232,7 @@
         document.getElementById('orderDateInput').value = activeDate;
         document.getElementById('orderStatusInput').value = 'Confirmed';
         document.getElementById('orderPaidCheckbox').checked = true;
+        document.getElementById('orderGoalEligibleInput').value = '0.00';
         document.getElementById('orderTotalInput').value = '0.00';
       }
 
@@ -2346,8 +2249,12 @@
       const fromLeadId = document.getElementById('orderFromLeadId').value;
 
       const subtotal = parseFloat(document.getElementById('orderSubtotalInput').value) || 0;
-      const taxFees = parseFloat(document.getElementById('orderTaxInput').value) || 0;
-      const totalCost = Number((subtotal + taxFees).toFixed(2));
+      const deliveryFee = parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0;
+      const protectionPlan = parseFloat(document.getElementById('orderProtectionInput').value) || 0;
+      const taxAmount = parseFloat(document.getElementById('orderTaxInput').value) || 0;
+
+      const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan).toFixed(2));
+      const totalCost = Number((goalEligibleCost + taxAmount).toFixed(2));
 
       const orderPayload = {
         id: editId || `ord-${Date.now()}`,
@@ -2360,7 +2267,10 @@
         address: cleanNA(document.getElementById('orderAddressInput').value),
         itemsPurchased: document.getElementById('orderItemsInput').value.trim(),
         subtotal,
-        taxFees,
+        deliveryFee,
+        protectionPlan,
+        taxAmount,
+        goalEligibleCost,
         totalCost,
         status: document.getElementById('orderStatusInput').value,
         paidInFull: document.getElementById('orderPaidCheckbox').checked
@@ -2372,7 +2282,7 @@
         showToast(`Updated order ${orderPayload.orderNumber}.`, 'success');
       } else {
         orders.unshift(orderPayload);
-        showToast(`Logged order ${orderPayload.orderNumber} (${formatCurrency(totalCost)}).`, 'success');
+        showToast(`Logged order ${orderPayload.orderNumber} (Goal Vol: ${formatCurrency(goalEligibleCost)} | Grand: ${formatCurrency(totalCost)}).`, 'success');
       }
 
       // If converted from pipeline lead, update lead status & notes
@@ -2642,12 +2552,13 @@
         const headers = [
           'Order Number', 'Order Date', 'Delivery Date', 'Customer Name',
           'Phone', 'Email', 'Address', 'Items Purchased',
-          'Subtotal', 'Tax / Fees', 'Total Cost', 'Status', 'Payment Status'
+          'Subtotal', 'Delivery', 'Protection Plan', 'Tax', 'Goal Eligible Total', 'Grand Total', 'Status', 'Payment Status'
         ];
         const rows = orders.map(o => [
           o.orderNumber, o.orderDate, cleanNA(o.deliveryDate), o.customerName,
           cleanNA(o.phone), cleanNA(o.email), cleanNA(o.address), o.itemsPurchased,
-          Number(o.subtotal).toFixed(2), Number(o.taxFees).toFixed(2), Number(o.totalCost).toFixed(2),
+          getOrderSubtotal(o).toFixed(2), getOrderDelivery(o).toFixed(2), getOrderProtection(o).toFixed(2),
+          getOrderTax(o).toFixed(2), getOrderGoalEligibleTotal(o).toFixed(2), getOrderGrandTotal(o).toFixed(2),
           o.status, o.paidInFull ? 'Paid in Full' : 'Balance Due'
         ].map(csvEscape).join(','));
 
@@ -3223,13 +3134,17 @@
 
       const mtdSales = paidOrders
         .filter(o => (o.orderDate || '').startsWith(activeMonth))
-        .reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
+        .reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
       const dailySales = paidOrders
         .filter(o => o.orderDate === activeDate)
-        .reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
+        .reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
 
-      const totalRevenue = activeOrders.reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
-      const avgOrder = activeOrders.length ? totalRevenue / activeOrders.length : 0;
+      const totalGoalRevenue = activeOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const totalDeliveryDollars = activeOrders.reduce((s, o) => s + getOrderDelivery(o), 0);
+      const totalProtectionDollars = activeOrders.reduce((s, o) => s + getOrderProtection(o), 0);
+      const totalTaxDollars = activeOrders.reduce((s, o) => s + getOrderTax(o), 0);
+      const totalGrandRevenue = activeOrders.reduce((s, o) => s + getOrderGrandTotal(o), 0);
+      const avgOrder = activeOrders.length ? totalGoalRevenue / activeOrders.length : 0;
 
       const mTarget = settings.monthlyGoal || 100000;
       const dTarget = settings.dailyGoal || 5000;
@@ -3254,7 +3169,7 @@
       if (includeGoals) {
         html += `
           <div class="print-page-break space-y-3">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A5F] border-b border-slate-200 pb-1">1. Sales & Goal Attainment</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A5F] border-b border-slate-200 pb-1">1. Sales & Goal Attainment (Excludes Tax)</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <p class="text-slate-500 font-semibold">Monthly Goal (${escapeHTML(activeMonth)})</p>
@@ -3267,14 +3182,15 @@
                 <p class="text-[11px] text-emerald-700 font-bold">${dPct}% of ${formatCurrency(dTarget)}</p>
               </div>
               <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <p class="text-slate-500 font-semibold">Total Logged Revenue</p>
-                <p class="text-base font-extrabold text-slate-900 mt-0.5">${formatCurrency(totalRevenue)}</p>
-                <p class="text-[11px] text-slate-600">${activeOrders.length} active orders (${paidOrders.length} paid)</p>
+                <p class="text-slate-500 font-semibold">Goal-Eligible Volume</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">${formatCurrency(totalGoalRevenue)}</p>
+                <p class="text-[11px] text-slate-600">Grand Total w/ Tax: ${formatCurrency(totalGrandRevenue)}</p>
               </div>
               <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <p class="text-slate-500 font-semibold">Average Order Value</p>
-                <p class="text-base font-extrabold text-slate-900 mt-0.5">${formatCurrency(avgOrder)}</p>
-                <p class="text-[11px] text-slate-600">Across active tickets</p>
+                <p class="text-slate-500 font-semibold">Delivery & Protection Breakdown</p>
+                <p class="text-xs font-extrabold text-blue-800 mt-0.5">Delivery: ${formatCurrency(totalDeliveryDollars)}</p>
+                <p class="text-xs font-extrabold text-emerald-800">Protection: ${formatCurrency(totalProtectionDollars)}</p>
+                <p class="text-[10px] text-slate-500">Tax Collected: ${formatCurrency(totalTaxDollars)} | Avg: ${formatCurrency(avgOrder)}</p>
               </div>
             </div>
           </div>
@@ -3291,36 +3207,45 @@
           scopedOrders = activeOrders.filter(o => o.orderDate === activeDate);
           scopeTitle = `Orders for ${activeDate}`;
         }
-        const scopedTotal = scopedOrders.reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
+        const scopedGoalTotal = scopedOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+        const scopedGrandTotal = scopedOrders.reduce((s, o) => s + getOrderGrandTotal(o), 0);
 
         html += `
           <div class="print-page-break space-y-2">
             <div class="flex items-center justify-between border-b border-slate-200 pb-1">
               <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A5F]">2. Sales Orders (${escapeHTML(scopeTitle)} — ${scopedOrders.length})</h2>
-              <span class="text-xs font-extrabold text-slate-900">Total: ${formatCurrency(scopedTotal)}</span>
+              <span class="text-xs font-extrabold text-slate-900">Goal Vol: ${formatCurrency(scopedGoalTotal)} | Grand: ${formatCurrency(scopedGrandTotal)}</span>
             </div>
-            <table class="w-full text-left border-collapse text-[11px]">
+            <table class="w-full text-left border-collapse text-[10px]">
               <thead>
                 <tr class="bg-slate-100 border-y border-slate-300 text-slate-700 font-bold">
-                  <th class="py-1.5 px-2">Order #</th>
-                  <th class="py-1.5 px-2">Date</th>
-                  <th class="py-1.5 px-2">Customer</th>
-                  <th class="py-1.5 px-2">Items Purchased</th>
-                  <th class="py-1.5 px-2 text-right">Total</th>
-                  <th class="py-1.5 px-2 text-center">Paid</th>
+                  <th class="py-1.5 px-1.5">Order #</th>
+                  <th class="py-1.5 px-1.5">Date</th>
+                  <th class="py-1.5 px-1.5">Customer</th>
+                  <th class="py-1.5 px-1.5">Items Purchased</th>
+                  <th class="py-1.5 px-1.5 text-right">Sub</th>
+                  <th class="py-1.5 px-1.5 text-right">Deliv</th>
+                  <th class="py-1.5 px-1.5 text-right">Prot</th>
+                  <th class="py-1.5 px-1.5 text-right">Tax</th>
+                  <th class="py-1.5 px-1.5 text-right">Total</th>
+                  <th class="py-1.5 px-1.5 text-center">Paid</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200">
                 ${scopedOrders.length === 0
-                  ? `<tr><td colspan="6" class="py-3 text-center text-slate-500">No orders in selected scope.</td></tr>`
+                  ? `<tr><td colspan="10" class="py-3 text-center text-slate-500">No orders in selected scope.</td></tr>`
                   : scopedOrders.map(o => `
                     <tr>
-                      <td class="py-1.5 px-2 font-mono font-bold">${escapeHTML(o.orderNumber)}</td>
-                      <td class="py-1.5 px-2 whitespace-nowrap">${escapeHTML(o.orderDate)}</td>
-                      <td class="py-1.5 px-2 font-semibold">${escapeHTML(o.customerName)}</td>
-                      <td class="py-1.5 px-2">${escapeHTML(o.itemsPurchased)}</td>
-                      <td class="py-1.5 px-2 text-right font-bold whitespace-nowrap">${formatCurrency(o.totalCost)}</td>
-                      <td class="py-1.5 px-2 text-center font-bold">${o.paidInFull ? '✓' : '—'}</td>
+                      <td class="py-1.5 px-1.5 font-mono font-bold">${escapeHTML(o.orderNumber)}</td>
+                      <td class="py-1.5 px-1.5 whitespace-nowrap">${escapeHTML(o.orderDate)}</td>
+                      <td class="py-1.5 px-1.5 font-semibold">${escapeHTML(o.customerName)}</td>
+                      <td class="py-1.5 px-1.5">${escapeHTML(o.itemsPurchased)}</td>
+                      <td class="py-1.5 px-1.5 text-right whitespace-nowrap">${formatCurrency(getOrderSubtotal(o))}</td>
+                      <td class="py-1.5 px-1.5 text-right whitespace-nowrap">${formatCurrency(getOrderDelivery(o))}</td>
+                      <td class="py-1.5 px-1.5 text-right whitespace-nowrap">${formatCurrency(getOrderProtection(o))}</td>
+                      <td class="py-1.5 px-1.5 text-right whitespace-nowrap">${formatCurrency(getOrderTax(o))}</td>
+                      <td class="py-1.5 px-1.5 text-right font-bold whitespace-nowrap">${formatCurrency(getOrderGrandTotal(o))}</td>
+                      <td class="py-1.5 px-1.5 text-center font-bold">${o.paidInFull ? '✓' : '—'}</td>
                     </tr>
                   `).join('')
                 }

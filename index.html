@@ -263,53 +263,65 @@
 
         <!-- Quick Action Buttons -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <!-- Cloud Sync & User Profile Status Pill -->
-          <button type="button" id="cloudSyncHeaderBtn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Manage Cloud Sync, Account Sign-In & User Profile">
-            <span id="cloudSyncStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-            <i id="cloudSyncStatusIcon" class="fa-solid fa-cloud"></i>
-            <span id="cloudSyncStatusText">Local Mode — Sign in to Sync</span>
-          </button>
+          <!-- Primary Action Group: Orders, Invoice & Quote -->
+          <div class="inline-flex flex-wrap items-center gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+            <button type="button" onclick="openOrderModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+              <i class="fa-solid fa-plus"></i> Add Order
+            </button>
+            <button type="button" onclick="openInvoiceUploadModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer" title="Upload an invoice image or PDF to auto-extract and log an order">
+              <i class="fa-solid fa-file-arrow-up"></i>
+              <span class="hidden sm:inline">Invoice</span>
+            </button>
+            <button type="button" onclick="openBatchCsvModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-700/90 hover:bg-cyan-600 text-white text-xs sm:text-sm font-semibold transition cursor-pointer" title="Batch import multiple sales orders from a CSV file (supports split sales)">
+              <i class="fa-solid fa-file-import"></i>
+              <span class="hidden md:inline">CSV Import</span>
+            </button>
+            <button type="button" onclick="openLeadModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#2B547E] hover:bg-[#356697] text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+              <i class="fa-solid fa-user-plus"></i>
+              <span class="hidden sm:inline">Add Lead</span>
+            </button>
+            <button type="button" onclick="openQuoteGenerator()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer" title="Build or print a customer quote from an image, order, or lead">
+              <i class="fa-solid fa-file-signature text-indigo-200"></i>
+              <span>Quote</span>
+            </button>
+          </div>
 
-          <button type="button" onclick="openProfileModal()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Edit My Profile & Store Info">
-            <i class="fa-solid fa-user-gear text-emerald-300"></i>
-            <span class="hidden md:inline">My Profile</span>
-          </button>
+          <!-- Secondary Utilities: Tasks, Print & Today -->
+          <div class="inline-flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="toggleUpcomingTasksBanner()" class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Toggle Upcoming Tasks & Reminders Quick-View">
+              <i class="fa-solid fa-bell"></i>
+              <span class="hidden sm:inline">Tasks</span>
+              <span id="headerTasksCountBadge" class="px-1.5 py-0.5 text-[11px] font-extrabold rounded-full bg-amber-400 text-slate-900">0</span>
+            </button>
+            <button type="button" onclick="openPrintModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-[#1E3A5F] hover:bg-slate-100 active:scale-[0.99] text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer" title="Print Sales Summary">
+              <i class="fa-solid fa-print text-[#1E3A5F]"></i>
+              <span class="hidden sm:inline">Print</span>
+            </button>
+            <button type="button" onclick="setTodayToCurrentDate()" title="Set active tracker date to today's date" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-medium transition cursor-pointer">
+              <i class="fa-regular fa-calendar-check text-emerald-300"></i>
+              <span class="hidden xl:inline">Today</span>
+            </button>
+          </div>
 
-          <button type="button" onclick="openOrderModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-plus"></i> Add Sales Order
-          </button>
-          <button type="button" onclick="openInvoiceUploadModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 border border-teal-300/30 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Upload an invoice image or PDF to auto-extract and log an order">
-            <i class="fa-solid fa-file-arrow-up"></i> Upload Invoice
-          </button>
-          <button type="button" onclick="openBatchCsvModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 border border-cyan-300/30 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Batch import multiple sales orders from a CSV file (supports split sales)">
-            <i class="fa-solid fa-file-import"></i> Batch Import CSV
-          </button>
-          <button type="button" onclick="openLeadModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#2B547E] hover:bg-[#356697] border border-white/15 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-user-plus"></i> Add Pipeline Lead
-          </button>
-          <button type="button" onclick="openQuoteGenerator()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-300/30 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer" title="Build or print a customer quote from an image, order, or lead">
-            <i class="fa-solid fa-file-signature text-indigo-200"></i> Quote Generator
-          </button>
-          <button type="button" onclick="toggleUpcomingTasksBanner()" class="relative inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Toggle Upcoming Tasks & Reminders Quick-View">
-            <i class="fa-solid fa-bell"></i>
-            <span>Tasks</span>
-            <span id="headerTasksCountBadge" class="px-2 py-0.5 text-[11px] font-extrabold rounded-full bg-amber-400 text-slate-900">0</span>
-          </button>
-          <button type="button" onclick="openPrintModal()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white text-[#1E3A5F] hover:bg-slate-100 active:scale-[0.99] text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
-            <i class="fa-solid fa-print text-[#1E3A5F]"></i> Print Summary
-          </button>
-          <button type="button" onclick="setTodayToCurrentDate()" title="Set active tracker date to today's date" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-medium transition cursor-pointer">
-            <i class="fa-regular fa-calendar-check text-emerald-300"></i>
-            <span class="hidden md:inline">Set Today</span>
-          </button>
-          <button type="button" onclick="exportCurrentCSV()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-medium transition cursor-pointer">
-            <i class="fa-solid fa-file-csv text-amber-300"></i>
-            <span class="hidden sm:inline">CSV</span>
-          </button>
-          <button type="button" onclick="openConfirmModal('Clear All Workspace Data', 'Clear all logged sales orders, pipeline leads, and showroom tasks to start fresh? Your goal targets will be kept.', clearAllWorkspaceData)" title="Clear all records and start fresh" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-xs sm:text-sm font-medium transition cursor-pointer">
-            <i class="fa-solid fa-broom"></i>
-            <span class="hidden 2xl:inline">Clear All</span>
-          </button>
+          <!-- Account, Cloud Sync & Data Controls -->
+          <div class="inline-flex flex-wrap items-center gap-1.5">
+            <button type="button" id="cloudSyncHeaderBtn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs font-semibold shadow-sm transition cursor-pointer" title="Manage Cloud Sync, Account Sign-In & User Profile">
+              <span id="cloudSyncStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <i id="cloudSyncStatusIcon" class="fa-solid fa-cloud"></i>
+              <span id="cloudSyncStatusText" class="max-w-[140px] sm:max-w-[180px] truncate">Local Mode</span>
+            </button>
+            <button type="button" onclick="openProfileModal()" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Edit My Profile & Store Info">
+              <i class="fa-solid fa-user-gear text-emerald-300"></i>
+              <span class="hidden 2xl:inline">Profile</span>
+            </button>
+            <button type="button" onclick="exportCurrentCSV()" title="Export Orders to CSV" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-medium transition cursor-pointer">
+              <i class="fa-solid fa-file-csv text-amber-300"></i>
+              <span class="hidden 2xl:inline">Export</span>
+            </button>
+            <button type="button" onclick="openConfirmModal('Clear All Workspace Data', 'Clear all logged sales orders, pipeline leads, and showroom tasks to start fresh? Your goal targets will be kept.', clearAllWorkspaceData)" title="Clear all records and start fresh" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-xs sm:text-sm font-medium transition cursor-pointer">
+              <i class="fa-solid fa-broom"></i>
+            </button>
+          </div>
         </div>
       </div>
     </div>

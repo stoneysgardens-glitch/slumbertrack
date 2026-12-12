@@ -503,23 +503,6 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Time Period Filter & Sort (All / Day / Week / Month) -->
-            <div class="flex items-center gap-1.5 bg-blue-50/70 border border-blue-200 rounded-xl px-2.5 py-1.5">
-              <label for="orderPeriodFilter" class="text-xs font-bold text-[#1E3A5F] flex items-center gap-1">
-                <i class="fa-solid fa-calendar-week text-xs"></i> Period:
-              </label>
-              <select id="orderPeriodFilter" onchange="handleOrderPeriodChange()" class="text-xs sm:text-sm bg-white border border-blue-200 rounded-lg px-2.5 py-1 font-bold text-[#1E3A5F] focus:border-[#1E3A5F] focus:outline-none cursor-pointer">
-                <option value="ALL">All Time</option>
-                <option value="DAY">By Day (Active Date)</option>
-                <option value="WEEK">By Week (Sun–Sat)</option>
-                <option value="MONTH">By Month</option>
-              </select>
-              <button type="button" onclick="toggleOrderPeriodSortOrder()" id="orderPeriodSortBtn" class="px-2 py-1 rounded-lg bg-white hover:bg-blue-100/70 border border-blue-200 text-xs font-extrabold text-[#1E3A5F] transition cursor-pointer" title="Toggle chronological sort order (Newest vs Oldest)">
-                <i id="orderPeriodSortIcon" class="fa-solid fa-arrow-down-short-wide mr-1"></i>
-                <span id="orderPeriodSortLabel">Newest</span>
-              </button>
-            </div>
-
             <div class="flex items-center gap-1.5">
               <label for="orderStatusFilter" class="text-xs font-semibold text-slate-500">Status:</label>
               <select id="orderStatusFilter" onchange="renderOrdersTable()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-700 focus:border-[#1E3A5F] focus:outline-none cursor-pointer">
@@ -547,19 +530,6 @@
             <button onclick="openBatchCsvModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
               <i class="fa-solid fa-file-import"></i> Batch CSV
             </button>
-          </div>
-        </div>
-
-        <!-- Active Period Summary Strip for Sales Orders -->
-        <div id="orderPeriodSummaryBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span id="orderPeriodScopeBadge" class="px-2.5 py-0.5 rounded-full bg-[#1E3A5F] text-white font-bold">All Time</span>
-            <span id="orderPeriodRangeText" class="font-semibold text-slate-700">Showing all logged sales orders</span>
-          </div>
-          <div class="flex items-center gap-4 font-bold text-slate-800">
-            <span id="orderPeriodCountStat">0 orders</span>
-            <span id="orderPeriodGoalStat" class="text-[#1E3A5F]">Goal Credit: $0.00</span>
-            <span id="orderPeriodTotalStat" class="text-emerald-700">Grand Total: $0.00</span>
           </div>
         </div>
 
@@ -605,23 +575,6 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Time Period Filter & Sort for Pipeline Leads (All / Day / Week / Month) -->
-            <div class="flex items-center gap-1.5 bg-blue-50/70 border border-blue-200 rounded-xl px-2.5 py-1.5">
-              <label for="pipelinePeriodFilter" class="text-xs font-bold text-[#2B547E] flex items-center gap-1">
-                <i class="fa-solid fa-calendar-week text-xs"></i> Period:
-              </label>
-              <select id="pipelinePeriodFilter" onchange="handlePipelinePeriodChange()" class="text-xs sm:text-sm bg-white border border-blue-200 rounded-lg px-2.5 py-1 font-bold text-[#2B547E] focus:border-[#2B547E] focus:outline-none cursor-pointer">
-                <option value="ALL">All Time</option>
-                <option value="DAY">By Day (Active Date)</option>
-                <option value="WEEK">By Week (Sun–Sat)</option>
-                <option value="MONTH">By Month</option>
-              </select>
-              <button type="button" onclick="togglePipelinePeriodSortOrder()" id="pipelinePeriodSortBtn" class="px-2 py-1 rounded-lg bg-white hover:bg-blue-100/70 border border-blue-200 text-xs font-extrabold text-[#2B547E] transition cursor-pointer" title="Toggle chronological sort order by interaction date (Newest vs Oldest)">
-                <i id="pipelinePeriodSortIcon" class="fa-solid fa-arrow-down-short-wide mr-1"></i>
-                <span id="pipelinePeriodSortLabel">Newest</span>
-              </button>
-            </div>
-
             <div class="flex items-center gap-1.5">
               <label for="pipelineStatusFilter" class="text-xs font-semibold text-slate-500">Stage:</label>
               <select id="pipelineStatusFilter" onchange="renderPipelineTable()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-700 focus:border-[#2B547E] focus:outline-none cursor-pointer">
@@ -636,18 +589,6 @@
             <button onclick="openLeadModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2B547E] hover:bg-[#1E3A5F] text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
               <i class="fa-solid fa-user-plus"></i> New Lead
             </button>
-          </div>
-        </div>
-
-        <!-- Active Period Summary Strip for Customer Pipeline -->
-        <div id="pipelinePeriodSummaryBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span id="pipelinePeriodScopeBadge" class="px-2.5 py-0.5 rounded-full bg-[#2B547E] text-white font-bold">All Time</span>
-            <span id="pipelinePeriodRangeText" class="font-semibold text-slate-700">Showing all pipeline leads</span>
-          </div>
-          <div class="flex items-center gap-4 font-bold text-slate-800">
-            <span id="pipelinePeriodCountStat">0 leads</span>
-            <span id="pipelinePeriodValueStat" class="text-[#2B547E]">Pipeline Value: $0.00</span>
           </div>
         </div>
 
@@ -1886,82 +1827,20 @@
     let userProfile = getDefaultProfile();
     let currentTab = 'orders';
     let sortState = { key: 'orderDate', dir: 'desc' };
-    let pipelineSortState = { key: 'lastInteraction', dir: 'desc' };
     let taskFilterState = 'ALL';
 
-    /**
-     * Parses a YYYY-MM-DD date string into a local Date object without UTC shift.
-     */
-    function parseISODateLocal(isoStr) {
-      const m = String(isoStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if (!m) return null;
-      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    }
+    const initialDateParts = getLocalTodayISO().split('-').map(Number);
+    let calendarViewYear = initialDateParts[0] || new Date().getFullYear();
+    let calendarViewMonth = (initialDateParts[1] || (new Date().getMonth() + 1)) - 1;
+    let selectedCalendarDate = getLocalTodayISO();
 
-    /**
-     * Formats a local Date into YYYY-MM-DD.
-     */
-    function formatLocalDateISO(dateObj) {
-      if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return '';
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    /**
-     * Returns the Sunday–Saturday week bounds for a given YYYY-MM-DD anchor date.
-     */
-    function getWeekBoundsForDate(anchorIso) {
-      const baseDate = parseISODateLocal(anchorIso) || parseISODateLocal(getLocalTodayISO()) || new Date();
-      const dayOfWeek = baseDate.getDay(); // 0 = Sun, 6 = Sat
-      const start = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() - dayOfWeek);
-      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-      return {
-        startISO: formatLocalDateISO(start),
-        endISO: formatLocalDateISO(end)
-      };
-    }
-
-    /**
-     * Checks whether an ISO date falls within the selected period ('ALL' | 'DAY' | 'WEEK' | 'MONTH')
-     * relative to settings.activeDate.
-     */
-    function matchesPeriodFilter(dateIso, periodMode) {
-      if (!periodMode || periodMode === 'ALL') return true;
-      const cleanDate = String(dateIso || '').slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) return false;
-
-      const anchor = settings.activeDate || getLocalTodayISO();
-      if (periodMode === 'DAY') {
-        return cleanDate === anchor;
-      }
-      if (periodMode === 'MONTH') {
-        return cleanDate.slice(0, 7) === anchor.slice(0, 7);
-      }
-      if (periodMode === 'WEEK') {
-        const { startISO, endISO } = getWeekBoundsForDate(anchor);
-        return cleanDate >= startISO && cleanDate <= endISO;
-      }
-      return true;
-    }
-
-    /**
-     * Builds human-readable period range label for summary bars.
-     */
-    function describePeriodScope(periodMode) {
-      const anchor = settings.activeDate || getLocalTodayISO();
-      if (periodMode === 'DAY') {
-        return { badge: 'Day View', detail: `Date: ${anchor}` };
-      }
-      if (periodMode === 'WEEK') {
-        const { startISO, endISO } = getWeekBoundsForDate(anchor);
-        return { badge: 'Week View', detail: `Week of ${startISO} to ${endISO}` };
-      }
-      if (periodMode === 'MONTH') {
-        return { badge: 'Month View', detail: `Month: ${anchor.slice(0, 7)}` };
-      }
-      return { badge: 'All Time', detail: 'Showing all logged records' };
+    function getFormattedStoreBadge() {
+      const num = (userProfile.storeNumber || '').trim();
+      const loc = (userProfile.storeLocation || '').trim();
+      if (num && loc) return `Store ${num.startsWith('#') ? num : '#' + num} – ${loc}`;
+      if (num) return `Store ${num.startsWith('#') ? num : '#' + num}`;
+      if (loc) return loc;
+      return 'Slumberland Showroom';
     }
 
     function applyProfileToUI() {
@@ -2837,42 +2716,17 @@
       renderOrdersTable();
     }
 
-    function handleOrderPeriodChange() {
-      const periodMode = document.getElementById('orderPeriodFilter')?.value || 'ALL';
-      if (periodMode !== 'ALL') {
-        sortState = { key: 'orderDate', dir: sortState.dir || 'desc' };
-      }
-      renderOrdersTable();
-    }
-
-    function toggleOrderPeriodSortOrder() {
-      sortState.key = 'orderDate';
-      sortState.dir = sortState.dir === 'desc' ? 'asc' : 'desc';
-      const labelEl = document.getElementById('orderPeriodSortLabel');
-      const iconEl = document.getElementById('orderPeriodSortIcon');
-      const isDesc = sortState.dir === 'desc';
-      if (labelEl) labelEl.textContent = isDesc ? 'Newest' : 'Oldest';
-      if (iconEl) {
-        iconEl.className = isDesc
-          ? 'fa-solid fa-arrow-down-short-wide mr-1'
-          : 'fa-solid fa-arrow-up-short-wide mr-1';
-      }
-      renderOrdersTable();
-    }
-
     function renderOrdersTable() {
       const tbody = document.getElementById('ordersTableBody');
       const emptyEl = document.getElementById('ordersEmptyState');
       if (!tbody) return;
 
       const query = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
-      const periodFilter = document.getElementById('orderPeriodFilter')?.value || 'ALL';
       const statusFilter = document.getElementById('orderStatusFilter')?.value || 'ALL';
       const payFilter = document.getElementById('orderPaymentFilter')?.value || 'ALL';
 
       const filtered = orders
         .filter(o => {
-          if (!matchesPeriodFilter(o.orderDate, periodFilter)) return false;
           if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
           if (payFilter === 'PAID' && !o.paidInFull) return false;
           if (payFilter === 'DUE' && o.paidInFull) return false;
@@ -2884,22 +2738,8 @@
           const dir = sortState.dir === 'asc' ? 1 : -1;
           const k = sortState.key;
           if (k === 'totalCost') return ((Number(a.totalCost) || 0) - (Number(b.totalCost) || 0)) * dir;
-          const dateCmp = String(a[k] || '').localeCompare(String(b[k] || '')) * dir;
-          if (dateCmp !== 0) return dateCmp;
-          return String(a.orderNumber || '').localeCompare(String(b.orderNumber || '')) * dir;
+          return String(a[k] || '').localeCompare(String(b[k] || '')) * dir;
         });
-
-      // Update period summary bar
-      const periodMeta = describePeriodScope(periodFilter);
-      const activeOrders = filtered.filter(o => o.status !== 'Cancelled');
-      const goalSum = activeOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
-      const grandSum = activeOrders.reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
-      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      setTxt('orderPeriodScopeBadge', periodMeta.badge);
-      setTxt('orderPeriodRangeText', `${periodMeta.detail} (${sortState.key === 'orderDate' ? (sortState.dir === 'desc' ? 'Newest first' : 'Oldest first') : `Sorted by ${sortState.key}`})`);
-      setTxt('orderPeriodCountStat', `${filtered.length} order${filtered.length === 1 ? '' : 's'}`);
-      setTxt('orderPeriodGoalStat', `Goal Credit: ${formatCurrency(goalSum)}`);
-      setTxt('orderPeriodTotalStat', `Grand Total: ${formatCurrency(grandSum)}`);
 
       if (emptyEl) emptyEl.classList.toggle('hidden', filtered.length > 0);
       if (filtered.length === 0) {
@@ -3128,60 +2968,20 @@
     // =========================================================================
     // CUSTOMER PIPELINE TABLE & CRUD
     // =========================================================================
-    function handlePipelinePeriodChange() {
-      const periodMode = document.getElementById('pipelinePeriodFilter')?.value || 'ALL';
-      if (periodMode !== 'ALL') {
-        pipelineSortState = { key: 'lastInteraction', dir: pipelineSortState.dir || 'desc' };
-      }
-      renderPipelineTable();
-    }
-
-    function togglePipelinePeriodSortOrder() {
-      pipelineSortState.key = 'lastInteraction';
-      pipelineSortState.dir = pipelineSortState.dir === 'desc' ? 'asc' : 'desc';
-      const labelEl = document.getElementById('pipelinePeriodSortLabel');
-      const iconEl = document.getElementById('pipelinePeriodSortIcon');
-      const isDesc = pipelineSortState.dir === 'desc';
-      if (labelEl) labelEl.textContent = isDesc ? 'Newest' : 'Oldest';
-      if (iconEl) {
-        iconEl.className = isDesc
-          ? 'fa-solid fa-arrow-down-short-wide mr-1'
-          : 'fa-solid fa-arrow-up-short-wide mr-1';
-      }
-      renderPipelineTable();
-    }
-
     function renderPipelineTable() {
       const tbody = document.getElementById('pipelineTableBody');
       const emptyEl = document.getElementById('pipelineEmptyState');
       if (!tbody) return;
 
       const query = (document.getElementById('pipelineSearchInput')?.value || '').trim().toLowerCase();
-      const periodFilter = document.getElementById('pipelinePeriodFilter')?.value || 'ALL';
       const stageFilter = document.getElementById('pipelineStatusFilter')?.value || 'ALL';
 
-      const filtered = pipeline
-        .filter(l => {
-          if (!matchesPeriodFilter(l.lastInteraction, periodFilter)) return false;
-          if (stageFilter !== 'ALL' && l.status !== stageFilter) return false;
-          if (!query) return true;
-          const blob = `${l.name} ${l.phone} ${l.email} ${l.address} ${l.interest} ${l.notes}`.toLowerCase();
-          return blob.includes(query);
-        })
-        .sort((a, b) => {
-          const dir = pipelineSortState.dir === 'asc' ? 1 : -1;
-          return String(a.lastInteraction || '').localeCompare(String(b.lastInteraction || '')) * dir;
-        });
-
-      const periodMeta = describePeriodScope(periodFilter);
-      const valSum = filtered
-        .filter(l => !['Converted', 'Lost'].includes(l.status))
-        .reduce((s, l) => s + (Number(l.budget) || 0), 0);
-      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      setTxt('pipelinePeriodScopeBadge', periodMeta.badge);
-      setTxt('pipelinePeriodRangeText', `${periodMeta.detail} (${pipelineSortState.dir === 'desc' ? 'Newest interaction first' : 'Oldest interaction first'})`);
-      setTxt('pipelinePeriodCountStat', `${filtered.length} lead${filtered.length === 1 ? '' : 's'}`);
-      setTxt('pipelinePeriodValueStat', `Pipeline Value: ${formatCurrency(valSum)}`);
+      const filtered = pipeline.filter(l => {
+        if (stageFilter !== 'ALL' && l.status !== stageFilter) return false;
+        if (!query) return true;
+        const blob = `${l.name} ${l.phone} ${l.email} ${l.address} ${l.interest} ${l.notes}`.toLowerCase();
+        return blob.includes(query);
+      });
 
       if (emptyEl) emptyEl.classList.toggle('hidden', filtered.length > 0);
       if (filtered.length === 0) {

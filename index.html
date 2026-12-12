@@ -943,21 +943,26 @@
           <p id="parsedPreviewTitle" class="text-sm font-bold text-slate-900">—</p>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
             <div class="bg-white p-2 rounded-lg border border-slate-200">
-              <span class="text-[10px] text-slate-400 block">Order #</span>
+              <span class="text-[10px] text-slate-400 block">Order # (Top Right)</span>
               <strong id="parsedOrderNumVal" class="font-mono text-[#1E3A5F]">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
-              <span class="text-[10px] text-slate-400 block">Order Date</span>
+              <span class="text-[10px] text-slate-400 block">Order & Delivery Date</span>
               <strong id="parsedOrderDateVal">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
-              <span class="text-[10px] text-slate-400 block">Customer</span>
+              <span class="text-[10px] text-slate-400 block">Customer (Top Middle)</span>
               <strong id="parsedCustomerVal">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
               <span class="text-[10px] text-slate-400 block">Total & Status</span>
               <strong id="parsedTotalVal" class="text-emerald-700">—</strong>
             </div>
+          </div>
+          <div id="parsedContactSummaryRow" class="text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 flex flex-wrap gap-x-4 gap-y-1">
+            <span><strong>Phone:</strong> <span id="parsedPhoneVal">N/A</span></span>
+            <span><strong>Email:</strong> <span id="parsedEmailVal">N/A</span></span>
+            <span><strong>Address:</strong> <span id="parsedAddressVal">N/A</span></span>
           </div>
         </div>
 
@@ -1685,6 +1690,7 @@
     }
 
     let latestExtractedOrder = null;
+    let latestExtractedZones = { topMiddleText: '', topRightText: '', bodyText: '' };
 
     // =========================================================================
     // TOAST NOTIFICATIONS, FORMATTING & SHARED HELPERS
@@ -2823,25 +2829,103 @@
       const nameEl = document.getElementById('invoiceFileNameLabel');
       const textArea = document.getElementById('invoiceRawTextArea');
       if (nameEl) nameEl.textContent = `File: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+      latestExtractedZones = { topMiddleText: '', topRightText: '', bodyText: '' };
 
       try {
         if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-          setInvoiceProgress(true, 'Reading PDF invoice pages...', 25);
+          setInvoiceProgress(true, 'Reading PDF invoice layout zones...', 25);
           if (previewEl) {
             previewEl.innerHTML = `<div class="text-center text-xs text-slate-600 py-6"><i class="fa-solid fa-file-pdf text-3xl text-rose-500 mb-2 block"></i>PDF Invoice Loaded</div>`;
           }
           const arrayBuffer = await file.arrayBuffer();
-          let extractedText = '';
+          let fullPagesText = [];
+          const topMiddleItems = [];
+          const topRightItems = [];
+          const bodyItems = [];
+
           if (window.pdfjsLib) {
             const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             for (let p = 1; p <= pdf.numPages; p++) {
-              setInvoiceProgress(true, `Extracting text from PDF page ${p} of ${pdf.numPages}...`, 25 + (p / pdf.numPages) * 65);
+              setInvoiceProgress(true, `Analyzing PDF page ${p} of ${pdf.numPages}...`, 25 + (p / pdf.numPages) * 65);
               const page = await pdf.getPage(p);
+              const viewport = page.getViewport({ scale: 1.0 });
+              const pageW = viewport.width || 612;
+              const pageH = viewport.height || 792;
               const content = await page.getTextContent();
-              extractedText += content.items.map(item => item.str).join(' ') + '\n';
+
+              // Sort PDF text items top-to-bottom, left-to-right
+              const items = (content.items || []).map(item => {
+                const tx = item.transform || [1, 0, 0, 1, 0, 0];
+                const x = tx[4] || 0;
+                // PDF y=0 is bottom-left; convert to top-down y
+                const yTop = pageH - (tx[5] || 0);
+                return { str: String(item.str || '').trim(), x, yTop, w: item.width || 0 };
+              }).filter(it => it.str.length > 0);
+
+              if (p === 1) {
+                items.forEach(it => {
+                  const xNorm = it.x / pageW;
+                  const yNorm = it.yTop / pageH;
+                  if (yNorm <= 0.30) {
+                    if (xNorm >= 0.27 && xNorm <= 0.68) {
+                      topMiddleItems.push(it);
+                    } else if (xNorm > 0.65) {
+                      topRightItems.push(it);
+                    }
+                  } else {
+                    bodyItems.push(it);
+                  }
+                });
+              }
+
+              // Reconstruct clean reading lines for page
+              items.sort((a, b) => (Math.abs(a.yTop - b.yTop) > 5 ? a.yTop - b.yTop : a.x - b.x));
+              const lines = [];
+              let curLine = [];
+              let lastY = null;
+              items.forEach(it => {
+                if (lastY !== null && Math.abs(it.yTop - lastY) > 6) {
+                  lines.push(curLine.join(' '));
+                  curLine = [];
+                }
+                curLine.push(it.str);
+                lastY = it.yTop;
+              });
+              if (curLine.length) lines.push(curLine.join(' '));
+              fullPagesText.push(lines.join('\n'));
             }
           }
-          if (textArea) textArea.value = extractedText.trim();
+
+          const groupZoneLines = arr => {
+            arr.sort((a, b) => (Math.abs(a.yTop - b.yTop) > 5 ? a.yTop - b.yTop : a.x - b.x));
+            const out = [];
+            let buf = [];
+            let prevY = null;
+            arr.forEach(it => {
+              if (prevY !== null && Math.abs(it.yTop - prevY) > 6) {
+                out.push(buf.join(' '));
+                buf = [];
+              }
+              buf.push(it.str);
+              prevY = it.yTop;
+            });
+            if (buf.length) out.push(buf.join(' '));
+            return out.join('\n');
+          };
+
+          latestExtractedZones = {
+            topMiddleText: groupZoneLines(topMiddleItems),
+            topRightText: groupZoneLines(topRightItems),
+            bodyText: groupZoneLines(bodyItems)
+          };
+
+          const combined = [
+            latestExtractedZones.topRightText ? `[TOP-RIGHT HEADER]\n${latestExtractedZones.topRightText}` : '',
+            latestExtractedZones.topMiddleText ? `[TOP-MIDDLE CUSTOMER]\n${latestExtractedZones.topMiddleText}` : '',
+            `[FULL INVOICE TEXT]\n${fullPagesText.join('\n')}`
+          ].filter(Boolean).join('\n\n');
+
+          if (textArea) textArea.value = combined.trim();
           setInvoiceProgress(false, '', 100);
           reparseInvoiceRawText();
         } else if (file.type.startsWith('image/')) {
@@ -2852,15 +2936,93 @@
               previewEl.innerHTML = `<img src="${dataUrl}" alt="Invoice Preview" class="max-h-[240px] w-auto object-contain rounded-lg" />`;
             }
             if (typeof Tesseract !== 'undefined') {
-              setInvoiceProgress(true, 'Running OCR scan on invoice image...', 15);
-              const result = await Tesseract.recognize(dataUrl, 'eng', {
+              setInvoiceProgress(true, 'Running spatial OCR scan on invoice image...', 15);
+              // Upscale image on an offscreen canvas for crisper small-font OCR (customer contact & order #)
+              const ocrSource = await new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                  const scale = img.width < 1600 ? 2 : 1;
+                  const canvas = document.createElement('canvas');
+                  canvas.width = img.width * scale;
+                  canvas.height = img.height * scale;
+                  const ctx = canvas.getContext('2d');
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                  resolve({ dataUrl: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height });
+                };
+                img.onerror = () => resolve({ dataUrl, width: 0, height: 0 });
+                img.src = dataUrl;
+              });
+
+              const result = await Tesseract.recognize(ocrSource.dataUrl, 'eng', {
                 logger: m => {
                   if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                    setInvoiceProgress(true, 'Recognizing invoice text...', 15 + m.progress * 80);
+                    setInvoiceProgress(true, 'Scanning top-middle customer & top-right order zones...', 15 + m.progress * 80);
                   }
                 }
               });
-              if (textArea) textArea.value = (result?.data?.text || '').trim();
+
+              const data = result?.data || {};
+              const imgW = ocrSource.width || data.width || 1000;
+              const imgH = ocrSource.height || data.height || 1000;
+
+              // Partition OCR words/lines by spatial bounding boxes:
+              // Top-Middle: x in [25%..68%], y in [0%..32%]
+              // Top-Right:  x in [64%..100%], y in [0%..32%]
+              const words = Array.isArray(data.words) ? data.words : [];
+              const topMidWords = [];
+              const topRightWords = [];
+              const bodyWords = [];
+
+              words.forEach(w => {
+                const txt = String(w.text || '').trim();
+                if (!txt || !w.bbox) return;
+                const cx = ((w.bbox.x0 + w.bbox.x1) / 2) / imgW;
+                const cy = ((w.bbox.y0 + w.bbox.y1) / 2) / imgH;
+                if (cy <= 0.33) {
+                  if (cx >= 0.25 && cx <= 0.67) {
+                    topMidWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
+                  } else if (cx > 0.64) {
+                    topRightWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
+                  }
+                } else {
+                  bodyWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
+                }
+              });
+
+              const assembleWordsToLines = wordList => {
+                if (!wordList.length) return '';
+                wordList.sort((a, b) => (Math.abs(a.y - b.y) > 14 ? a.y - b.y : a.x - b.x));
+                const lines = [];
+                let line = [];
+                let lastY = null;
+                wordList.forEach(w => {
+                  if (lastY !== null && Math.abs(w.y - lastY) > 14) {
+                    lines.push(line.join(' '));
+                    line = [];
+                  }
+                  line.push(w.text);
+                  lastY = w.y;
+                });
+                if (line.length) lines.push(line.join(' '));
+                return lines.join('\n');
+              };
+
+              latestExtractedZones = {
+                topMiddleText: assembleWordsToLines(topMidWords),
+                topRightText: assembleWordsToLines(topRightWords),
+                bodyText: assembleWordsToLines(bodyWords)
+              };
+
+              const rawFull = (data.text || '').trim();
+              const structuredDump = [
+                latestExtractedZones.topRightText ? `[TOP-RIGHT HEADER]\n${latestExtractedZones.topRightText}` : '',
+                latestExtractedZones.topMiddleText ? `[TOP-MIDDLE CUSTOMER]\n${latestExtractedZones.topMiddleText}` : '',
+                `[FULL INVOICE TEXT]\n${rawFull}`
+              ].filter(Boolean).join('\n\n');
+
+              if (textArea) textArea.value = structuredDump;
               setInvoiceProgress(false, '', 100);
               reparseInvoiceRawText();
             } else {
@@ -2880,17 +3042,38 @@
     }
 
     function pasteSampleInvoiceText() {
+      latestExtractedZones = {
+        topRightText: [
+          'ORDER #: 1115602LJ56',
+          'DELIVERY: Doorstep Shipping',
+          'DATE: 11/18/2026',
+          'ZONE: W1LN'
+        ].join('\n'),
+        topMiddleText: [
+          'JOSEPH/CYNTHIA WEBER',
+          '6021 6TH ST NE',
+          'FRIDLEY, MN 55432',
+          'M/P: 763-572-9523 S/P: 763-245-9523',
+          'EMAIL: cyndeelee.mn@gmail.com'
+        ].join('\n'),
+        bodyText: ''
+      };
       const sample = [
+        '[TOP-RIGHT HEADER]',
+        latestExtractedZones.topRightText,
+        '',
+        '[TOP-MIDDLE CUSTOMER]',
+        latestExtractedZones.topMiddleText,
+        '',
+        '[FULL INVOICE TEXT]',
         'SLUMBERLAND FURNITURE - STORE #02 FRIDLEY, MN',
-        'Order #: 1209602AB12',
-        'Customer: Sample Customer',
-        'Phone: 763-555-0199',
-        'Items: Franklin Aire Reclining Sofa + SlumberCare 5-Yr Protection Plan',
-        'Subtotal: $1,899.99',
-        'Delivery: $199.99',
-        'Protection: $274.99',
-        'Tax: $172.34',
-        'Total: $2,547.31',
+        'QK1106081 010820 WI05 Cocoa Rocker Recliner (Norton) Qty: 1 $599.99',
+        'UNAPLUS 29160 SlumberCare 5 yr WI Plus Protection Plan Qty: 1 $139.99',
+        'Gross Sales: $739.98',
+        'Delivery: $0.00',
+        'Sales Tax: $48.75',
+        'Total: $788.73',
+        'Down Pmts: -$788.73',
         'Balance Due: $0.00'
       ].join('\n');
       const textArea = document.getElementById('invoiceRawTextArea');
@@ -2898,30 +3081,162 @@
       reparseInvoiceRawText();
     }
 
-    function parseInvoiceText(rawText) {
-      const text = String(rawText || '');
-      const orderNumMatch = text.match(/\b(\d{6}[A-Z0-9]{2,8}|\d{4}602[A-Z0-9]+|ORD[#:\s-]*([A-Z0-9-]+))\b/i);
-      const orderNumber = (orderNumMatch ? (orderNumMatch[2] || orderNumMatch[1]) : '').toUpperCase() || `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+    function formatTitleCaseName(raw) {
+      return String(raw || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .split(' ')
+        .map(part => part.split('/').map(sub => sub ? sub[0].toUpperCase() + sub.slice(1).toLowerCase() : '').join('/'))
+        .join(' ');
+    }
 
+    function parseInvoiceText(rawText) {
+      const fullText = String(rawText || '');
+
+      // Extract tagged spatial sections if present in textarea (allows manual editing too)
+      const topRightSectionMatch = fullText.match(/\[TOP-RIGHT HEADER\]\s*([\s\S]*?)(?=\n\[(?:TOP-MIDDLE|FULL INVOICE)|$)/i);
+      const topMidSectionMatch = fullText.match(/\[TOP-MIDDLE CUSTOMER\]\s*([\s\S]*?)(?=\n\[(?:TOP-RIGHT|FULL INVOICE)|$)/i);
+      const topRightText = (topRightSectionMatch ? topRightSectionMatch[1] : latestExtractedZones.topRightText || '').trim();
+      const topMiddleText = (topMidSectionMatch ? topMidSectionMatch[1] : latestExtractedZones.topMiddleText || '').trim();
+
+      // -----------------------------------------------------------------------
+      // 1. TOP-RIGHT ZONE: Order Number, Order Date (first 4 digits MMDD), Delivery Date & Method
+      // -----------------------------------------------------------------------
+      const orderSearchPool = `${topRightText}\n${fullText}`;
+      // Slumberland order numbers follow MMDD + 3-digit store (e.g. 602) + 2 letters + 2 digits + optional letter (e.g. 1115602LJ56, 1116602NO56A)
+      const slumberOrderMatch =
+        orderSearchPool.match(/\b(\d{4}602[A-Z0-9]{3,6})\b/i) ||
+        orderSearchPool.match(/\b(\d{7}[A-Z]{2}\d{2}[A-Z]?)\b/i) ||
+        orderSearchPool.match(/(?:Order\s*(?:#|No\.?|Number)?|Invoice\s*(?:#|No\.?)?)\s*[:#-]?\s*([A-Z0-9]{7,14})/i);
+
+      const orderNumber = (slumberOrderMatch ? slumberOrderMatch[1] : '').toUpperCase() || `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      // Parse Order Date from first 4 digits (MMDD) of the order number
       let orderDate = settings.activeDate || getLocalTodayISO();
-      const digits = orderNumber.replace(/\D/g, '');
-      if (digits.length >= 4) {
-        const mm = parseInt(digits.slice(0, 2), 10);
-        const dd = parseInt(digits.slice(2, 4), 10);
+      const orderDigits = orderNumber.replace(/\D/g, '');
+      if (orderDigits.length >= 4) {
+        const mm = parseInt(orderDigits.slice(0, 2), 10);
+        const dd = parseInt(orderDigits.slice(2, 4), 10);
         if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
           orderDate = `${orderDate.slice(0, 4)}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
       }
 
-      const custMatch = text.match(/(?:Customer|Bill To|Sold To|Name)\s*[:\-]\s*([^\n\r]+)/i);
-      const customerName = (custMatch ? custMatch[1] : '').trim() || 'Invoice Walk-In';
+      // Extract Delivery Date & Delivery Method from Top-Right Zone first, then full invoice
+      const delivPool = topRightText || fullText;
+      let deliveryMethod = '';
+      if (/Full[-\s]?Service\s+Delivery/i.test(fullText)) deliveryMethod = 'Full-Service Delivery';
+      else if (/Doorstep\s+Shipping/i.test(fullText)) deliveryMethod = 'Doorstep Shipping';
+      else if (/Will\s+Call/i.test(fullText)) deliveryMethod = 'Will Call';
+      else if (/Pickup/i.test(fullText)) deliveryMethod = 'Pickup';
 
-      const phoneMatch = text.match(/(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/);
-      const phone = cleanNA(phoneMatch ? phoneMatch[1] : 'N/A');
+      let deliveryDateStr = '';
+      const delivDateMatch =
+        delivPool.match(/(?:Delivery\s*Date|DELIVERY|DATE)\s*[:\-]?\s*(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|When\s+In|Will\s+Call)/i) ||
+        fullText.match(/(?:Delivery\s*Date|DATE)\s*[:\-]?\s*(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|When\s+In|Will\s+Call)/i);
 
+      if (delivDateMatch && delivDateMatch[1]) {
+        const rawD = delivDateMatch[1].trim();
+        const slashParts = rawD.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+        if (slashParts) {
+          const yyyy = slashParts[3].length === 2 ? `20${slashParts[3]}` : slashParts[3];
+          deliveryDateStr = `${yyyy}-${slashParts[1].padStart(2, '0')}-${slashParts[2].padStart(2, '0')}`;
+        } else {
+          deliveryDateStr = /^when\s+in$/i.test(rawD) ? 'When In' : (/^will\s+call$/i.test(rawD) ? 'Will Call' : rawD);
+        }
+      } else if (/When\s+In/i.test(delivPool)) {
+        deliveryDateStr = 'When In';
+      } else if (/Will\s+Call/i.test(delivPool)) {
+        deliveryDateStr = 'Will Call';
+      }
+
+      let deliveryDate = 'N/A';
+      if (deliveryDateStr && deliveryMethod && !deliveryDateStr.toLowerCase().includes(deliveryMethod.toLowerCase())) {
+        deliveryDate = `${deliveryDateStr} (${deliveryMethod})`;
+      } else if (deliveryDateStr) {
+        deliveryDate = deliveryDateStr;
+      } else if (deliveryMethod) {
+        deliveryDate = deliveryMethod;
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. TOP-MIDDLE ZONE: Customer Name, Phone(s), Email, and Address
+      // -----------------------------------------------------------------------
+      const custZoneLines = (topMiddleText || '')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean)
+        // Filter out store header noise if any leaked into top-middle
+        .filter(l => !/slumberland|fridley|763-780-1920|hwy\s*65|central\s*ave|sales\s*order|invoice|page\s*\d/i.test(l));
+
+      let customerName = '';
+      let address = 'N/A';
+      let phone = 'N/A';
+      let email = 'N/A';
+
+      if (custZoneLines.length > 0) {
+        // Explicit label check first
+        const labeledCust = topMiddleText.match(/(?:Customer|Bill\s*To|Sold\s*To|Name)\s*[:\-]\s*([^\n\r]+)/i);
+        if (labeledCust && labeledCust[1]) {
+          customerName = labeledCust[1].trim();
+        } else {
+          // On Slumberland invoices, the very first non-label line in the top-middle block is the Customer Name (e.g., "JOSEPH/CYNTHIA WEBER")
+          const firstCandidate = custZoneLines.find(l => !/^(?:M\/P|S\/P|EMAIL|TEL|PHONE|C\.?\s*CODE|SALESPERSON)\s*:/i.test(l) && !/^\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l));
+          if (firstCandidate) {
+            customerName = firstCandidate.replace(/^(?:Customer|Sold\s*To|Bill\s*To)\s*[:\-]\s*/i, '').trim();
+          }
+        }
+
+        // Address lines: lines in top-middle after customer name that aren't M/P, S/P, EMAIL, or C. Code
+        const addrLines = custZoneLines.filter(l =>
+          l !== customerName &&
+          !/^(?:M\/P|S\/P|EMAIL|PHONE|C\.?\s*CODE|SALESPERSON)\s*[:\-]/i.test(l) &&
+          !/@/.test(l) &&
+          (/\d+\s+[A-Za-z0-9]/.test(l) || /,\s*[A-Z]{2}\s*\d{5}/i.test(l))
+        );
+        if (addrLines.length > 0) {
+          address = addrLines.join(', ').replace(/\s+/g, ' ').trim();
+        }
+      }
+
+      if (!customerName) {
+        const fallbackCust = fullText.match(/(?:Customer|Bill\s*To|Sold\s*To|Name)\s*[:\-]\s*([^\n\r]+)/i);
+        customerName = (fallbackCust ? fallbackCust[1] : '').trim() || 'Invoice Walk-In';
+      }
+      customerName = formatTitleCaseName(customerName);
+
+      // Extract Mobile/Primary Phone (M/P) and Secondary Phone (S/P) from top-middle first, then full text
+      const contactSearchPool = topMiddleText || fullText;
+      const phoneMatches = [...contactSearchPool.matchAll(/(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/g)]
+        .map(m => m[1].replace(/[^\d]/g, ''))
+        .filter(d => d.length === 10 && d !== '7637801920') // exclude Store #02 main phone
+        .map(d => `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`);
+      const uniquePhones = [...new Set(phoneMatches)];
+      if (uniquePhones.length > 0) {
+        phone = uniquePhones.join(', ');
+      }
+
+      // Extract Email from top-middle first, then full text
+      const emailMatch =
+        contactSearchPool.match(/(?:EMAIL\s*[:\-]?\s*)?([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i) ||
+        fullText.match(/([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
+      if (emailMatch && emailMatch[1] && !/none|n\/a/i.test(emailMatch[1])) {
+        email = emailMatch[1].trim();
+      }
+
+      if (address === 'N/A') {
+        const streetMatch = fullText.match(/(\d{1,6}\s+[A-Za-z0-9\s.#-]+(?:St|Ave|Rd|Dr|Ln|Ct|Blvd|Way|Pkwy|Cir|Pl|Ter|Trl|Hwy)[^\n\r]*)/i);
+        if (streetMatch && streetMatch[1]) {
+          address = streetMatch[1].trim();
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. FINANCIALS & LINE ITEMS
+      // -----------------------------------------------------------------------
       const findAmount = patterns => {
         for (const re of patterns) {
-          const m = text.match(re);
+          const m = fullText.match(re);
           if (m && m[1]) {
             const val = parseFloat(String(m[1]).replace(/,/g, ''));
             if (Number.isFinite(val)) return val;
@@ -2930,37 +3245,66 @@
         return 0;
       };
 
-      const subtotal = findAmount([/Subtotal\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-      const deliveryFee = findAmount([/Delivery\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-      const protectionPlan = findAmount([/Protection(?:\s+Plan)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
+      const grossSales = findAmount([/(?:Gross\s+Sales|Subtotal|Merchandise)\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
+      const deliveryFee = findAmount([/Delivery(?:\s+Fee|\s+Chg)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
+      const protectionPlan = findAmount([
+        /(?:SlumberCare|WI\s*Plus|Protection(?:\s+Plan)?|UNAPLUS|UNABASE)[^\n\r$]*?\$?\s*([\d,]+\.\d{2})/i,
+        /Protection(?:\s+Plan)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
+      ]);
       const taxAmount = findAmount([/(?:Sales\s+)?Tax\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
+
+      // Merchandise subtotal excludes protection plan if grossSales already bundled it
+      let subtotal = grossSales;
+      if (subtotal > 0 && protectionPlan > 0 && subtotal >= protectionPlan) {
+        // Check if invoice listed Subtotal separately from Gross Sales
+        const explicitSub = findAmount([/\bSubtotal\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
+        if (explicitSub > 0 && explicitSub < grossSales) {
+          subtotal = explicitSub;
+        } else if (Math.abs((grossSales + deliveryFee + taxAmount) - findAmount([/(?:Grand\s+)?Total\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i])) < 0.05) {
+          subtotal = Number((grossSales - protectionPlan).toFixed(2));
+        }
+      }
+
       let totalCost = findAmount([/(?:Grand\s+)?Total\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
       if (!totalCost) {
         totalCost = Number((subtotal + deliveryFee + protectionPlan + taxAmount).toFixed(2));
       }
 
-      const itemsMatch = text.match(/(?:Items?|Description|Merchandise)\s*[:\-]\s*([^\n\r]+)/i);
-      const itemsPurchased = (itemsMatch ? itemsMatch[1] : '').trim() || 'Extracted Invoice Items (Review Details)';
+      // Extract Slumberland SKU item lines (e.g., QK..., X..., UNAPLUS, 4-5 digit item codes)
+      const itemLines = fullText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => /^(?:QK\d{5,}|X\d{5,}|UNA(?:PLUS|BASE)|\d{4,6}[-\s])/i.test(l) && !/slumberland|fridley|763-780/i.test(l));
 
-      const balMatch = text.match(/Balance\s+Due\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i);
+      let itemsPurchased = '';
+      if (itemLines.length > 0) {
+        itemsPurchased = itemLines
+          .map(l => l.replace(/\s+\$?[\d,]+\.\d{2}.*$/, '').trim())
+          .join(', ');
+      } else {
+        const itemsMatch = fullText.match(/(?:Items?|Description|Merchandise)\s*[:\-]\s*([^\n\r]+)/i);
+        itemsPurchased = (itemsMatch ? itemsMatch[1] : '').trim() || 'Extracted Invoice Items (Review Details)';
+      }
+
+      const balMatch = fullText.match(/Balance\s+Due\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i);
       const balanceDue = balMatch ? parseFloat(balMatch[1].replace(/,/g, '')) : 0;
       const paidInFull = !(balanceDue > 0.01);
 
       return {
         orderNumber,
         orderDate,
-        deliveryDate: 'N/A',
+        deliveryDate,
         customerName,
         phone,
-        email: 'N/A',
-        address: 'N/A',
+        email,
+        address,
         itemsPurchased,
         subtotal,
         deliveryFee,
         protectionPlan,
         taxAmount,
         totalCost,
-        status: 'Confirmed',
+        status: paidInFull ? 'Confirmed' : 'Pending',
         paidInFull
       };
     }
@@ -2976,9 +3320,12 @@
       };
       setVal('parsedPreviewTitle', `${parsed.customerName} — ${parsed.itemsPurchased}`);
       setVal('parsedOrderNumVal', parsed.orderNumber);
-      setVal('parsedOrderDateVal', parsed.orderDate);
+      setVal('parsedOrderDateVal', `${parsed.orderDate} • ${parsed.deliveryDate}`);
       setVal('parsedCustomerVal', parsed.customerName);
       setVal('parsedTotalVal', `${formatCurrency(parsed.totalCost)} (${parsed.paidInFull ? 'Paid ✓' : 'Due'})`);
+      setVal('parsedPhoneVal', parsed.phone || 'N/A');
+      setVal('parsedEmailVal', parsed.email || 'N/A');
+      setVal('parsedAddressVal', parsed.address || 'N/A');
     }
 
     function openExtractedOrderInForm() {
@@ -2990,11 +3337,14 @@
       document.getElementById('deliveryDateInput').value = parsed.deliveryDate === 'N/A' ? '' : parsed.deliveryDate;
       document.getElementById('orderCustomerInput').value = parsed.customerName;
       document.getElementById('orderPhoneInput').value = parsed.phone === 'N/A' ? '' : parsed.phone;
+      document.getElementById('orderEmailInput').value = parsed.email === 'N/A' ? '' : parsed.email;
+      document.getElementById('orderAddressInput').value = parsed.address === 'N/A' ? '' : parsed.address;
       document.getElementById('orderItemsInput').value = parsed.itemsPurchased;
       document.getElementById('orderSubtotalInput').value = parsed.subtotal.toFixed(2);
       document.getElementById('orderDeliveryFeeInput').value = parsed.deliveryFee.toFixed(2);
       document.getElementById('orderProtectionInput').value = parsed.protectionPlan.toFixed(2);
       document.getElementById('orderTaxInput').value = parsed.taxAmount.toFixed(2);
+      document.getElementById('orderStatusInput').value = parsed.status || 'Confirmed';
       document.getElementById('orderPaidCheckbox').checked = parsed.paidInFull;
       recalcOrderTotal();
     }
@@ -3009,8 +3359,8 @@
         deliveryDate: parsed.deliveryDate,
         customerName: parsed.customerName,
         phone: parsed.phone,
-        email: 'N/A',
-        address: 'N/A',
+        email: parsed.email || 'N/A',
+        address: parsed.address || 'N/A',
         itemsPurchased: parsed.itemsPurchased,
         subtotal: parsed.subtotal,
         deliveryFee: parsed.deliveryFee,

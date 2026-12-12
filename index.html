@@ -79,11 +79,38 @@
 
     /* Dedicated Print Styles: Hide main UI and render only the formatted Print Summary Sheet or Quote Document */
     @media print {
+      @page {
+        size: letter;
+        margin: 0.45in;
+      }
       html, body {
         height: auto !important;
         min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
         overflow: visible !important;
         background: white !important;
+      }
+      /* Collapse main app containers so visibility:hidden elements take zero page height */
+      body > header,
+      body > main,
+      body > footer,
+      #toastContainer,
+      #orderModal,
+      #invoiceUploadModal,
+      #batchCsvModal,
+      #profileModal,
+      #leadModal,
+      #confirmModal,
+      #taskModal,
+      #cloudSyncModal {
+        display: none !important;
+      }
+      body.printing-quote #printModal {
+        display: none !important;
+      }
+      body:not(.printing-quote) #quoteBuilderModal {
+        display: none !important;
       }
       body * {
         visibility: hidden !important;
@@ -137,9 +164,12 @@
         box-shadow: none !important;
         border: 1px solid #cbd5e1 !important;
         border-radius: 8px !important;
-        margin: 0 0 16px 0 !important;
-        padding: 20px 24px !important;
+        margin: 0 0 12px 0 !important;
+        padding: 18px 22px !important;
         break-inside: avoid;
+      }
+      body.printing-quote .quote-print-page:last-child {
+        margin-bottom: 0 !important;
       }
       body.printing-quote .quote-page-break {
         page-break-before: always !important;
@@ -154,17 +184,23 @@
         inset: auto !important;
         background: white !important;
         padding: 0 !important;
+        margin: 0 !important;
         display: block !important;
         height: auto !important;
         max-height: none !important;
         overflow: visible !important;
       }
       body:not(.printing-quote) #printModal > div,
-      body:not(.printing-quote) #printModal > div > div {
+      body:not(.printing-quote) #printModal > div > div,
+      body:not(.printing-quote) #printModal > div > div > div {
         position: static !important;
         display: block !important;
         height: auto !important;
         max-height: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
         overflow: visible !important;
         box-shadow: none !important;
         border: none !important;

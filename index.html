@@ -315,7 +315,38 @@
 
   <!-- Main Content Container -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+<!-- Quick Up Live Floor Capture Bar -->
+    <section class="bg-gradient-to-r from-[#1E3A5F] via-[#244773] to-[#2B547E] text-white rounded-2xl p-4 shadow-sm border border-blue-900/30">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-sm shrink-0">
+            <i class="fa-solid fa-bolt text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-extrabold tracking-tight text-white">Showroom Quick Up</h2>
+              <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">Live Floor Capture</span>
+            </div>
+            <p class="text-xs text-blue-100">Type a fast floor note (e.g. <span class="font-mono text-amber-200">"New up Jake 763-989-2011 looking at kids mattresses"</span>) or open Quick Up.</p>
+          </div>
+        </div>
 
+        <form onsubmit="handleInlineQuickUpSubmit(event)" class="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-3xl">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-person-walking-arrow-right absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="inlineQuickUpInput" placeholder="e.g. Tony and Lauren looking at dining tables, or update Eileen phone 612-716-9087..." class="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-white text-slate-900 placeholder-slate-400 rounded-xl border border-white/20 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer whitespace-nowrap">
+              <i class="fa-solid fa-bolt mr-1"></i> Log Up
+            </button>
+            <button type="button" onclick="openQuickUpModal()" class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap">
+              <i class="fa-solid fa-sliders mr-1"></i> Full Quick Up
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
     <!-- Quick-Access Upcoming Tasks & Reminders Banner / Drawer -->
     <section id="upcomingTasksBanner" class="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 shadow-xs animate-fade">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-amber-200/80">

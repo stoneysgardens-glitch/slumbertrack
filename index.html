@@ -506,6 +506,9 @@
                 <th onclick="sortOrders('deliveryDate')" class="px-3.5 py-3.5 cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
                   Delivery Date <i class="fa-solid fa-sort ml-1 opacity-70"></i>
                 </th>
+                <th onclick="sortOrders('deliveryMethod')" class="px-3.5 py-3.5 cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
+                  Method <i class="fa-solid fa-sort ml-1 opacity-70"></i>
+                </th>
                 <th onclick="sortOrders('customerName')" class="px-3.5 py-3.5 cursor-pointer hover:bg-[#2B547E] whitespace-nowrap select-none">
                   Customer <i class="fa-solid fa-sort ml-1 opacity-70"></i>
                 </th>
@@ -764,7 +767,7 @@
         <input type="hidden" id="orderEditId" />
         <input type="hidden" id="orderFromLeadId" />
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Order Number <span class="text-rose-500">*</span></label>
             <input type="text" id="orderNumberInput" required oninput="handleOrderNumberAutoDate(this.value)" placeholder="e.g. 1209602AB12" class="w-full px-3 py-2 text-sm font-mono uppercase bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
@@ -774,8 +777,16 @@
             <input type="date" id="orderDateInput" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Date / Method</label>
-            <input type="text" id="deliveryDateInput" placeholder="YYYY-MM-DD or Will Call / When In" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Date</label>
+            <input type="text" id="deliveryDateInput" placeholder="YYYY-MM-DD, When In, Will Call" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Method</label>
+            <select id="deliveryMethodInput" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-[#1E3A5F] focus:outline-none">
+              <option value="Full-Service">Full-Service</option>
+              <option value="Doorstep">Doorstep</option>
+              <option value="Pickup">Pickup</option>
+            </select>
           </div>
         </div>
 
@@ -947,12 +958,12 @@
               <strong id="parsedOrderNumVal" class="font-mono text-[#1E3A5F]">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
-              <span class="text-[10px] text-slate-400 block">Order & Delivery Date</span>
+              <span class="text-[10px] text-slate-400 block">Order Date</span>
               <strong id="parsedOrderDateVal">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
-              <span class="text-[10px] text-slate-400 block">Customer (Top Middle)</span>
-              <strong id="parsedCustomerVal">—</strong>
+              <span class="text-[10px] text-slate-400 block">Delivery Date & Method</span>
+              <strong id="parsedDeliveryVal">—</strong>
             </div>
             <div class="bg-white p-2 rounded-lg border border-slate-200">
               <span class="text-[10px] text-slate-400 block">Total & Status</span>
@@ -960,6 +971,7 @@
             </div>
           </div>
           <div id="parsedContactSummaryRow" class="text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 flex flex-wrap gap-x-4 gap-y-1">
+            <span><strong>Customer:</strong> <span id="parsedCustomerVal">—</span></span>
             <span><strong>Phone:</strong> <span id="parsedPhoneVal">N/A</span></span>
             <span><strong>Email:</strong> <span id="parsedEmailVal">N/A</span></span>
             <span><strong>Address:</strong> <span id="parsedAddressVal">N/A</span></span>
@@ -1880,6 +1892,45 @@
       return match ? match[1] : null;
     }
 
+    function normalizeDeliveryMethod(methodVal, fallbackText = '') {
+      const combined = `${methodVal || ''} ${fallbackText || ''}`.toLowerCase();
+      if (combined.includes('doorstep')) return 'Doorstep';
+      if (combined.includes('pickup') || combined.includes('pick up') || combined.includes('will call') || combined.includes('customer pick')) return 'Pickup';
+      if (combined.includes('full-service') || combined.includes('full service') || combined.includes('in-home')) return 'Full-Service';
+      return 'Full-Service';
+    }
+
+    function cleanDeliveryDateValue(rawVal) {
+      let s = String(rawVal || '').trim();
+      if (!s || s.toLowerCase() === 'n/a' || s.toLowerCase() === 'na') return 'N/A';
+      // Strip zone codes and parenthetical method tags
+      s = s.replace(/\bZONE\s*[:#-]?\s*[A-Z0-9-]+\b/gi, '')
+           .replace(/\((?:Full-Service(?:\s+Delivery)?|Doorstep(?:\s+Shipping)?|Pickup|Will\s+Call)\)/gi, '')
+           .replace(/\s+/g, ' ')
+           .trim();
+      if (/when\s*in/i.test(s)) return 'When In';
+      if (/will\s*call/i.test(s)) return 'Will Call';
+      const isoM = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      if (isoM) return isoM[1];
+      const slashM = s.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})\b/);
+      if (slashM) {
+        const yr = slashM[3].length === 2 ? `20${slashM[3]}` : slashM[3];
+        return `${yr}-${slashM[1].padStart(2, '0')}-${slashM[2].padStart(2, '0')}`;
+      }
+      return s || 'N/A';
+    }
+
+    function getDeliveryMethodBadge(method) {
+      const m = normalizeDeliveryMethod(method);
+      if (m === 'Doorstep') {
+        return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Doorstep</span>`;
+      }
+      if (m === 'Pickup') {
+        return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-200">Pickup</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">Full-Service</span>`;
+    }
+
     function getDeliveryBadgeTheme(ord) {
       if (ord.status === 'Delivered') {
         return {
@@ -1888,15 +1939,15 @@
           dot: 'bg-emerald-600'
         };
       }
-      const lower = String(ord.deliveryDate || '').toLowerCase();
-      if (lower.includes('doorstep')) {
+      const method = normalizeDeliveryMethod(ord.deliveryMethod, ord.deliveryDate);
+      if (method === 'Doorstep') {
         return {
           label: 'Doorstep',
           pill: 'bg-amber-50 text-amber-800 border-amber-200',
           dot: 'bg-amber-500'
         };
       }
-      if (lower.includes('pickup') || lower.includes('will call')) {
+      if (method === 'Pickup') {
         return {
           label: 'Pickup',
           pill: 'bg-purple-50 text-purple-800 border-purple-200',
@@ -2020,7 +2071,7 @@
         if (paymentFilter === 'PAID' && !o.paidInFull) return false;
         if (paymentFilter === 'DUE' && o.paidInFull) return false;
         if (!query) return true;
-        const hay = [o.orderNumber, o.orderDate, o.deliveryDate, o.customerName, o.phone, o.email, o.address, o.itemsPurchased, o.status]
+        const hay = [o.orderNumber, o.orderDate, o.deliveryDate, o.deliveryMethod, o.customerName, o.phone, o.email, o.address, o.itemsPurchased, o.status]
           .join(' ').toLowerCase();
         return hay.includes(query);
       });
@@ -2056,7 +2107,8 @@
             ${o.isSplit ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-purple-100 text-purple-800">50% Split</span>' : ''}
           </td>
           <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(o.orderDate)}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(cleanNA(o.deliveryDate))}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(cleanDeliveryDateValue(o.deliveryDate))}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap">${getDeliveryMethodBadge(normalizeDeliveryMethod(o.deliveryMethod, o.deliveryDate))}</td>
           <td class="px-3.5 py-3 font-bold text-slate-900 whitespace-nowrap">${escapeHTML(o.customerName)}</td>
           <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(cleanNA(o.phone))}</td>
           <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(cleanNA(o.email))}</td>
@@ -2120,7 +2172,8 @@
         document.getElementById('orderEditId').value = o.id;
         document.getElementById('orderNumberInput').value = o.orderNumber;
         document.getElementById('orderDateInput').value = o.orderDate || (settings.activeDate || getLocalTodayISO());
-        document.getElementById('deliveryDateInput').value = o.deliveryDate === 'N/A' ? '' : (o.deliveryDate || '');
+        document.getElementById('deliveryDateInput').value = cleanDeliveryDateValue(o.deliveryDate) === 'N/A' ? '' : cleanDeliveryDateValue(o.deliveryDate);
+        document.getElementById('deliveryMethodInput').value = normalizeDeliveryMethod(o.deliveryMethod, o.deliveryDate);
         document.getElementById('orderCustomerInput').value = o.customerName || '';
         document.getElementById('orderPhoneInput').value = o.phone === 'N/A' ? '' : (o.phone || '');
         document.getElementById('orderEmailInput').value = o.email === 'N/A' ? '' : (o.email || '');
@@ -2138,6 +2191,7 @@
       } else {
         titleEl.textContent = 'Add Sales Order';
         document.getElementById('orderDateInput').value = settings.activeDate || getLocalTodayISO();
+        document.getElementById('deliveryMethodInput').value = 'Full-Service';
         document.getElementById('orderPaidCheckbox').checked = true;
       }
 
@@ -2199,7 +2253,8 @@
         id: editId || `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         orderNumber: document.getElementById('orderNumberInput').value.trim().toUpperCase(),
         orderDate: document.getElementById('orderDateInput').value || (settings.activeDate || getLocalTodayISO()),
-        deliveryDate: cleanNA(document.getElementById('deliveryDateInput').value),
+        deliveryDate: cleanDeliveryDateValue(document.getElementById('deliveryDateInput').value),
+        deliveryMethod: normalizeDeliveryMethod(document.getElementById('deliveryMethodInput')?.value),
         customerName: document.getElementById('orderCustomerInput').value.trim(),
         phone: cleanNA(document.getElementById('orderPhoneInput').value),
         email: cleanNA(document.getElementById('orderEmailInput').value),
@@ -2298,9 +2353,10 @@
       if (!newDateStr) return;
       const ord = orders.find(o => o.id === orderId);
       if (!ord) return;
-      const currentDesc = String(ord.deliveryDate || '');
-      const tagMatch = currentDesc.match(/\(([^)]+)\)/);
-      ord.deliveryDate = tagMatch ? `${newDateStr} (${tagMatch[1]})` : newDateStr;
+      if (!ord.deliveryMethod) {
+        ord.deliveryMethod = normalizeDeliveryMethod('', ord.deliveryDate);
+      }
+      ord.deliveryDate = newDateStr;
       if (ord.status === 'Pending' || ord.status === 'Confirmed') {
         ord.status = 'Scheduled';
       }
@@ -2420,7 +2476,10 @@
             <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono text-xs font-bold text-[#1E3A5F]">${escapeHTML(ord.orderNumber)}</span>
-                <span class="text-[11px] font-semibold text-amber-800">${escapeHTML(cleanNA(ord.deliveryDate))}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-semibold text-amber-800">${escapeHTML(cleanDeliveryDateValue(ord.deliveryDate))}</span>
+                  ${getDeliveryMethodBadge(normalizeDeliveryMethod(ord.deliveryMethod, ord.deliveryDate))}
+                </div>
               </div>
               <p class="text-xs font-bold text-slate-900">${escapeHTML(ord.customerName)}</p>
               <p class="text-[11px] text-slate-600 truncate">${escapeHTML(ord.itemsPurchased)}</p>
@@ -2842,6 +2901,7 @@
           const topMiddleItems = [];
           const topRightItems = [];
           const bodyItems = [];
+          const itemsTableItems = [];
 
           if (window.pdfjsLib) {
             const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -2872,9 +2932,18 @@
                     } else if (xNorm > 0.65) {
                       topRightItems.push(it);
                     }
+                  } else if (yNorm > 0.30 && yNorm <= 0.78) {
+                    itemsTableItems.push(it);
+                    bodyItems.push(it);
                   } else {
                     bodyItems.push(it);
                   }
+                });
+              } else {
+                items.forEach(it => {
+                  const yNorm = it.yTop / pageH;
+                  if (yNorm <= 0.78) itemsTableItems.push(it);
+                  bodyItems.push(it);
                 });
               }
 
@@ -2916,12 +2985,14 @@
           latestExtractedZones = {
             topMiddleText: groupZoneLines(topMiddleItems),
             topRightText: groupZoneLines(topRightItems),
+            itemsTableText: groupZoneLines(itemsTableItems),
             bodyText: groupZoneLines(bodyItems)
           };
 
           const combined = [
             latestExtractedZones.topRightText ? `[TOP-RIGHT HEADER]\n${latestExtractedZones.topRightText}` : '',
             latestExtractedZones.topMiddleText ? `[TOP-MIDDLE CUSTOMER]\n${latestExtractedZones.topMiddleText}` : '',
+            latestExtractedZones.itemsTableText ? `[MIDDLE ITEMS TABLE]\n${latestExtractedZones.itemsTableText}` : '',
             `[FULL INVOICE TEXT]\n${fullPagesText.join('\n')}`
           ].filter(Boolean).join('\n\n');
 
@@ -2970,9 +3041,11 @@
               // Partition OCR words/lines by spatial bounding boxes:
               // Top-Middle: x in [25%..68%], y in [0%..32%]
               // Top-Right:  x in [64%..100%], y in [0%..32%]
+              // Middle Items Table: y in [30%..78%]
               const words = Array.isArray(data.words) ? data.words : [];
               const topMidWords = [];
               const topRightWords = [];
+              const itemsTableWords = [];
               const bodyWords = [];
 
               words.forEach(w => {
@@ -2986,6 +3059,9 @@
                   } else if (cx > 0.64) {
                     topRightWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
                   }
+                } else if (cy > 0.30 && cy <= 0.78) {
+                  itemsTableWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
+                  bodyWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
                 } else {
                   bodyWords.push({ text: txt, x: w.bbox.x0, y: w.bbox.y0 });
                 }
@@ -3012,6 +3088,7 @@
               latestExtractedZones = {
                 topMiddleText: assembleWordsToLines(topMidWords),
                 topRightText: assembleWordsToLines(topRightWords),
+                itemsTableText: assembleWordsToLines(itemsTableWords),
                 bodyText: assembleWordsToLines(bodyWords)
               };
 
@@ -3019,6 +3096,7 @@
               const structuredDump = [
                 latestExtractedZones.topRightText ? `[TOP-RIGHT HEADER]\n${latestExtractedZones.topRightText}` : '',
                 latestExtractedZones.topMiddleText ? `[TOP-MIDDLE CUSTOMER]\n${latestExtractedZones.topMiddleText}` : '',
+                latestExtractedZones.itemsTableText ? `[MIDDLE ITEMS TABLE]\n${latestExtractedZones.itemsTableText}` : '',
                 `[FULL INVOICE TEXT]\n${rawFull}`
               ].filter(Boolean).join('\n\n');
 
@@ -3026,18 +3104,24 @@
               setInvoiceProgress(false, '', 100);
               reparseInvoiceRawText();
             } else {
-              setInvoiceProgress(false);
-              showToast('Image preview loaded. Paste invoice text if OCR is unavailable.', 'info');
+              setInvoiceProgress(false, '', 0);
+              showToast('OCR library unavailable; paste invoice text manually.', 'warning');
             }
+          };
+          reader.onerror = () => {
+            setInvoiceProgress(false, '', 0);
+            showToast('Could not read the selected image file.', 'error');
           };
           reader.readAsDataURL(file);
         } else {
-          showToast('Please select a PNG, JPG, WEBP image or PDF file.', 'warning');
+          const plainText = await file.text();
+          if (textArea) textArea.value = plainText;
+          reparseInvoiceRawText();
         }
       } catch (err) {
-        console.error('Invoice file processing error:', err);
-        setInvoiceProgress(false);
-        showToast(`Could not read invoice file: ${err.message}`, 'error');
+        console.error('Invoice extraction error:', err);
+        setInvoiceProgress(false, '', 0);
+        showToast('Could not automatically read that file. You can paste invoice text directly.', 'error');
       }
     }
 
@@ -3056,6 +3140,11 @@
           'M/P: 763-572-9523 S/P: 763-245-9523',
           'EMAIL: cyndeelee.mn@gmail.com'
         ].join('\n'),
+        itemsTableText: [
+          'Qty Location Product Vendor Vendor Stock # / Description Retail',
+          '1 On Order QK1106081 LAZY 010820 WI05 Cocoa Rocker Recliner (Norton) $599.99',
+          '1 On Order UNAPLUS UNAM 29160 SlumberCare 5 yr WI Plus Protection Plan $139.99'
+        ].join('\n'),
         bodyText: ''
       };
       const sample = [
@@ -3065,10 +3154,11 @@
         '[TOP-MIDDLE CUSTOMER]',
         latestExtractedZones.topMiddleText,
         '',
+        '[MIDDLE ITEMS TABLE]',
+        latestExtractedZones.itemsTableText,
+        '',
         '[FULL INVOICE TEXT]',
         'SLUMBERLAND FURNITURE - STORE #02 FRIDLEY, MN',
-        'QK1106081 010820 WI05 Cocoa Rocker Recliner (Norton) Qty: 1 $599.99',
-        'UNAPLUS 29160 SlumberCare 5 yr WI Plus Protection Plan Qty: 1 $139.99',
         'Gross Sales: $739.98',
         'Delivery: $0.00',
         'Sales Tax: $48.75',
@@ -3090,308 +3180,358 @@
         .join(' ');
     }
 
+    function extractSlumberlandLineItems(textSource) {
+      const rawLines = String(textSource || '')
+        .split(/\r?\n/)
+        .map(l => l.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      // Slice strictly between the table header ("Qty Location Product...") and the totals/payments footer ("Gross Sales:", "Payments", etc.)
+      let startIdx = 0;
+      let endIdx = rawLines.length;
+      for (let i = 0; i < rawLines.length; i++) {
+        if (/Qty\b.*(?:Location|Product|Vendor|Description|Retail)/i.test(rawLines[i])) {
+          startIdx = i + 1;
+          break;
+        }
+      }
+      for (let i = startIdx; i < rawLines.length; i++) {
+        if (/^(?:Gross\s+Sales|Subtotal|Delivery\s*:|Other\s+CHG|Sales\s+Tax|Total\s*:|Down\s+Pmts|Balance\s+Due|Payments\b)/i.test(rawLines[i])) {
+          endIdx = i;
+          break;
+        }
+      }
+
+      const tableLines = rawLines.slice(startIdx, endIdx);
+      const parsedRows = [];
+      let currentRow = null;
+
+      // Patterns for informational / non-merchandise footnote rows in Slumberland's table
+      const isNonItemNoise = str =>
+        /^(?:CUSTOMER\s+HAS\s+DECLINED|DECLINED\s+5\s+YR|ETA\d*TO\d*|ESTIMATED\s+FOR\s+ARRIVAL|APPROXIMATE\s+ARRIVAL|ONACCOUNT|CREDIT\s+WILL\s+BE\s+APPLIED|THANK\s+YOU\s+FOR)/i.test(str) ||
+        /\b(?:DECLINED\s+5\s+YR\s+PROTECTION|ESTIMATED\s+FOR\s+ARRIVAL|APPROXIMATE\s+ARRIVAL)\b/i.test(str);
+
+      // Matches row start: e.g. "1 On Order QK1104796 ASHL 3810425 WI07 Charcoal Rocker Recliner $599.99"
+      // or "1 QK1104796 ASHL 3810425 WI07 Charcoal Rocker Recliner $599.99"
+      const rowStartRegex = /^(\d{1,3})\s+(?:(?:On\s+Order|In\s+Stock|Available|W\d+|WHSE|Store\s*\d+|Pickup|Will\s+Call|Deliv\w*)\s+)?([A-Z0-9-]{4,14})\s+([A-Z]{2,6})\s+(.+)$/i;
+
+      tableLines.forEach(line => {
+        const match = line.match(rowStartRegex);
+        if (match) {
+          if (currentRow) parsedRows.push(currentRow);
+          const qty = parseInt(match[1], 10) || 1;
+          const productSku = match[2].toUpperCase();
+          const vendorCode = match[3].toUpperCase();
+          let rest = match[4].trim();
+
+          let retail = null;
+          const priceMatch = rest.match(/\$?\s*([\d,]+\.\d{2})\s*$/);
+          if (priceMatch) {
+            retail = parseFloat(priceMatch[1].replace(/,/g, ''));
+            rest = rest.slice(0, priceMatch.index).trim();
+          }
+
+          currentRow = {
+            qty,
+            sku: productSku,
+            vendor: vendorCode,
+            descriptionParts: rest ? [rest] : [],
+            retail
+          };
+        } else if (currentRow) {
+          // Continuation line of the description (such as "(100% Polyester)" or wrapped model name)
+          if (!/^\[(?:TOP-|MIDDLE|FULL)/i.test(line)) {
+            const trailingPrice = line.match(/^\$?\s*([\d,]+\.\d{2})$/);
+            if (trailingPrice && currentRow.retail === null) {
+              currentRow.retail = parseFloat(trailingPrice[1].replace(/,/g, ''));
+            } else {
+              currentRow.descriptionParts.push(line);
+            }
+          }
+        }
+      });
+      if (currentRow) parsedRows.push(currentRow);
+
+      // Filter out declined protection plans, ETA arrival notes, and $0.00 informational lines
+      const validProducts = parsedRows.filter(r => {
+        const fullDesc = `${r.sku} ${r.vendor} ${r.descriptionParts.join(' ')}`;
+        if (isNonItemNoise(fullDesc)) return false;
+        if (r.retail === 0 && !/^(?:QK|X|UNA|RESELECT)/i.test(r.sku)) return false;
+        return true;
+      });
+
+      if (validProducts.length > 0) {
+        return validProducts.map(r => {
+          const desc = r.descriptionParts.join(' ').replace(/\s+/g, ' ').trim();
+          const priceTag = Number.isFinite(r.retail) && r.retail > 0 ? ` — ${formatCurrency(r.retail)}` : '';
+          return `${r.qty}x ${desc} (${r.sku})${priceTag}`;
+        }).join(', ');
+      }
+
+      // Secondary fallback: look for Slumberland SKU lines anywhere in text
+      const fallbackSkus = rawLines
+        .filter(l => /\b(?:QK\d{5,}|X\d{5,}|UNA(?:PLUS|BASE)|RESELECT)\b/i.test(l) && !isNonItemNoise(l))
+        .map(l => {
+          const skuM = l.match(/\b(QK\d{5,}|X\d{5,}|UNA(?:PLUS|BASE)|RESELECT)\b/i);
+          const sku = skuM ? skuM[1].toUpperCase() : '';
+          const priceM = l.match(/\$?\s*([\d,]+\.\d{2})\s*$/);
+          const priceTag = priceM ? ` — $${priceM[1]}` : '';
+          const cleaned = l
+            .replace(/^\d{1,3}\s+(?:On\s+Order|In\s+Stock|W\d+)?\s*/i, '')
+            .replace(new RegExp(`\\b${sku}\\b\\s*(?:[A-Z]{2,6}\\b)?`, 'i'), '')
+            .replace(/\$?\s*([\d,]+\.\d{2})\s*$/, '')
+            .trim();
+          return cleaned ? `1x ${cleaned} (${sku})${priceTag}` : sku;
+        });
+
+      return fallbackSkus.join(', ');
+    }
+
     function parseInvoiceText(rawText) {
       const fullText = String(rawText || '');
 
       // Extract tagged spatial sections if present in textarea (allows manual editing too)
-      const topRightSectionMatch = fullText.match(/\[TOP-RIGHT HEADER\]\s*([\s\S]*?)(?=\n\[(?:TOP-MIDDLE|FULL INVOICE)|$)/i);
-      const topMidSectionMatch = fullText.match(/\[TOP-MIDDLE CUSTOMER\]\s*([\s\S]*?)(?=\n\[(?:TOP-RIGHT|FULL INVOICE)|$)/i);
+      const topRightSectionMatch = fullText.match(/\[TOP-RIGHT HEADER\]\s*([\s\S]*?)(?=\n\[(?:TOP-MIDDLE|MIDDLE ITEMS|FULL INVOICE)|$)/i);
+      const topMidSectionMatch = fullText.match(/\[TOP-MIDDLE CUSTOMER\]\s*([\s\S]*?)(?=\n\[(?:TOP-RIGHT|MIDDLE ITEMS|FULL INVOICE)|$)/i);
+      const itemsTableSectionMatch = fullText.match(/\[MIDDLE ITEMS TABLE\]\s*([\s\S]*?)(?=\n\[(?:TOP-RIGHT|TOP-MIDDLE|FULL INVOICE)|$)/i);
+      const fullBodySectionMatch = fullText.match(/\[FULL INVOICE TEXT\]\s*([\s\S]*)$/i);
+
       const topRightText = (topRightSectionMatch ? topRightSectionMatch[1] : latestExtractedZones.topRightText || '').trim();
       const topMiddleText = (topMidSectionMatch ? topMidSectionMatch[1] : latestExtractedZones.topMiddleText || '').trim();
+      const itemsTableText = (itemsTableSectionMatch ? itemsTableSectionMatch[1] : latestExtractedZones.itemsTableText || '').trim();
+      const cleanFullText = (fullBodySectionMatch ? fullBodySectionMatch[1] : fullText).trim();
 
-      // -----------------------------------------------------------------------
-      // 1. TOP-RIGHT ZONE: Order Number, Order Date (first 4 digits MMDD), Delivery Date & Method
-      // -----------------------------------------------------------------------
-      const orderSearchPool = `${topRightText}\n${fullText}`;
-      // Slumberland order numbers follow MMDD + 3-digit store (e.g. 602) + 2 letters + 2 digits + optional letter (e.g. 1115602LJ56, 1116602NO56A)
-      const slumberOrderMatch =
-        orderSearchPool.match(/\b(\d{4}602[A-Z0-9]{3,6})\b/i) ||
-        orderSearchPool.match(/\b(\d{7}[A-Z]{2}\d{2}[A-Z]?)\b/i) ||
-        orderSearchPool.match(/(?:Order\s*(?:#|No\.?|Number)?|Invoice\s*(?:#|No\.?)?)\s*[:#-]?\s*([A-Z0-9]{7,14})/i);
+      const headerSearchSpace = `${topRightText}\n${cleanFullText}`;
+      const orderNumMatch = headerSearchSpace.match(/\b(\d{4}602[A-Z0-9]{2,6})\b/i)
+        || headerSearchSpace.match(/Order\s*(?:#|No\.?|Number)?\s*[:#-]?\s*([A-Z0-9-]{5,18})/i);
+      const orderNumber = orderNumMatch ? orderNumMatch[1].toUpperCase() : `INV-${Date.now().toString().slice(-6)}`;
 
-      const orderNumber = (slumberOrderMatch ? slumberOrderMatch[1] : '').toUpperCase() || `INV-${Math.floor(1000 + Math.random() * 9000)}`;
-
-      // Parse Order Date from first 4 digits (MMDD) of the order number
       let orderDate = settings.activeDate || getLocalTodayISO();
-      const orderDigits = orderNumber.replace(/\D/g, '');
-      if (orderDigits.length >= 4) {
-        const mm = parseInt(orderDigits.slice(0, 2), 10);
-        const dd = parseInt(orderDigits.slice(2, 4), 10);
+      const mmddDigits = orderNumber.replace(/\D/g, '');
+      if (mmddDigits.length >= 4) {
+        const mm = parseInt(mmddDigits.slice(0, 2), 10);
+        const dd = parseInt(mmddDigits.slice(2, 4), 10);
         if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-          orderDate = `${orderDate.slice(0, 4)}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+          const baseYear = (settings.activeDate || getLocalTodayISO()).slice(0, 4);
+          orderDate = `${baseYear}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
       }
 
-      // Extract Delivery Date & Delivery Method from Top-Right Zone first, then full invoice
-      const delivPool = topRightText || fullText;
-      let deliveryMethod = '';
-      if (/Full[-\s]?Service\s+Delivery/i.test(fullText)) deliveryMethod = 'Full-Service Delivery';
-      else if (/Doorstep\s+Shipping/i.test(fullText)) deliveryMethod = 'Doorstep Shipping';
-      else if (/Will\s+Call/i.test(fullText)) deliveryMethod = 'Will Call';
-      else if (/Pickup/i.test(fullText)) deliveryMethod = 'Pickup';
-
-      let deliveryDateStr = '';
-      const delivDateMatch =
-        delivPool.match(/(?:Delivery\s*Date|DELIVERY|DATE)\s*[:\-]?\s*(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|When\s+In|Will\s+Call)/i) ||
-        fullText.match(/(?:Delivery\s*Date|DATE)\s*[:\-]?\s*(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|When\s+In|Will\s+Call)/i);
-
-      if (delivDateMatch && delivDateMatch[1]) {
-        const rawD = delivDateMatch[1].trim();
-        const slashParts = rawD.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-        if (slashParts) {
-          const yyyy = slashParts[3].length === 2 ? `20${slashParts[3]}` : slashParts[3];
-          deliveryDateStr = `${yyyy}-${slashParts[1].padStart(2, '0')}-${slashParts[2].padStart(2, '0')}`;
-        } else {
-          deliveryDateStr = /^when\s+in$/i.test(rawD) ? 'When In' : (/^will\s+call$/i.test(rawD) ? 'Will Call' : rawD);
-        }
-      } else if (/When\s+In/i.test(delivPool)) {
-        deliveryDateStr = 'When In';
-      } else if (/Will\s+Call/i.test(delivPool)) {
-        deliveryDateStr = 'Will Call';
-      }
-
+      // Delivery Date (YYYY-MM-DD, When In, or Will Call — no ZONE info) & Delivery Method (Full-Service, Doorstep, or Pickup)
       let deliveryDate = 'N/A';
-      if (deliveryDateStr && deliveryMethod && !deliveryDateStr.toLowerCase().includes(deliveryMethod.toLowerCase())) {
-        deliveryDate = `${deliveryDateStr} (${deliveryMethod})`;
-      } else if (deliveryDateStr) {
-        deliveryDate = deliveryDateStr;
-      } else if (deliveryMethod) {
-        deliveryDate = deliveryMethod;
+      let deliveryMethod = 'Full-Service';
+
+      // Strip ZONE lines/tokens so zone codes never pollute deliveryDate or deliveryMethod
+      const cleanHeaderNoZone = headerSearchSpace
+        .replace(/\bZONE\s*[:#-]?\s*[A-Z0-9-]+\b/gi, '')
+        .replace(/^\s*ZONE\b.*$/gim, '');
+
+      // Detect Method: Full-Service, Doorstep, or Pickup
+      if (/\bDoorstep(?:\s+Shipping|\s+Delivery)?\b/i.test(cleanHeaderNoZone)) {
+        deliveryMethod = 'Doorstep';
+      } else if (/\b(?:Customer\s+Pickup|Pickup|Pick\s*Up|Will\s+Call)\b/i.test(cleanHeaderNoZone)) {
+        deliveryMethod = 'Pickup';
+      } else if (/\b(?:Full-Service|Full\s+Service|In-Home\s+Delivery)\b/i.test(cleanHeaderNoZone)) {
+        deliveryMethod = 'Full-Service';
       }
 
-      // -----------------------------------------------------------------------
-      // 2. TOP-MIDDLE ZONE: Customer Name, Phone(s), Email, and Address
-      // -----------------------------------------------------------------------
-      const custZoneLines = (topMiddleText || '')
+      // Detect Delivery Date: When In, Will Call, or explicit set date (ignoring the order date if possible)
+      if (/\bWhen\s*In\b/i.test(cleanHeaderNoZone)) {
+        deliveryDate = 'When In';
+      } else if (/\bWill\s*Call\b/i.test(cleanHeaderNoZone)) {
+        deliveryDate = 'Will Call';
+      } else {
+        const delivDateMatch = cleanHeaderNoZone.match(/(?:DELIVERY\s*DATE|DELIV(?:ERY)?\s*DT|DATE)\s*[:#-]?\s*(20\d{2}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/(?:20\d{2}|\d{2})|When\s*In|Will\s*Call)/i)
+          || topRightText.match(/\b(20\d{2}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/(?:20\d{2}|\d{2}))\b/);
+        if (delivDateMatch) {
+          deliveryDate = cleanDeliveryDateValue(delivDateMatch[1]);
+        }
+      }
+
+      // Customer info from Top-Middle Zone
+      const custSearchSpace = topMiddleText || cleanFullText;
+      const custLines = custSearchSpace
         .split(/\r?\n/)
         .map(l => l.trim())
-        .filter(Boolean)
-        // Filter out store header noise if any leaked into top-middle
-        .filter(l => !/slumberland|fridley|763-780-1920|hwy\s*65|central\s*ave|sales\s*order|invoice|page\s*\d/i.test(l));
+        .filter(l => l && !/^(?:SLUMBERLAND|STORE\s*#?02|FRIDLEY|CUSTOMER\s*INFO|SOLD\s*TO|SHIP\s*TO)/i.test(l));
 
-      let customerName = '';
-      let address = 'N/A';
-      let phone = 'N/A';
-      let email = 'N/A';
-
-      if (custZoneLines.length > 0) {
-        // Explicit label check first
-        const labeledCust = topMiddleText.match(/(?:Customer|Bill\s*To|Sold\s*To|Name)\s*[:\-]\s*([^\n\r]+)/i);
-        if (labeledCust && labeledCust[1]) {
-          customerName = labeledCust[1].trim();
-        } else {
-          // On Slumberland invoices, the very first non-label line in the top-middle block is the Customer Name (e.g., "JOSEPH/CYNTHIA WEBER")
-          const firstCandidate = custZoneLines.find(l => !/^(?:M\/P|S\/P|EMAIL|TEL|PHONE|C\.?\s*CODE|SALESPERSON)\s*:/i.test(l) && !/^\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l));
-          if (firstCandidate) {
-            customerName = firstCandidate.replace(/^(?:Customer|Sold\s*To|Bill\s*To)\s*[:\-]\s*/i, '').trim();
-          }
-        }
-
-        // Address lines: lines in top-middle after customer name that aren't M/P, S/P, EMAIL, or C. Code
-        const addrLines = custZoneLines.filter(l =>
-          l !== customerName &&
-          !/^(?:M\/P|S\/P|EMAIL|PHONE|C\.?\s*CODE|SALESPERSON)\s*[:\-]/i.test(l) &&
-          !/@/.test(l) &&
-          (/\d+\s+[A-Za-z0-9]/.test(l) || /,\s*[A-Z]{2}\s*\d{5}/i.test(l))
-        );
-        if (addrLines.length > 0) {
-          address = addrLines.join(', ').replace(/\s+/g, ' ').trim();
-        }
+      let customerName = 'Walk-In Customer';
+      const nameCandidate = custLines.find(l =>
+        !/^(?:M\/P|S\/P|PHONE|EMAIL|TEL|FAX|\d+\s+[A-Z0-9])/i.test(l) &&
+        !/\b\d{5}(?:-\d{4})?\b/.test(l) &&
+        !/@/.test(l)
+      );
+      if (nameCandidate) {
+        customerName = formatTitleCaseName(nameCandidate.replace(/^(?:Customer|Name)\s*[:#-]\s*/i, ''));
       }
 
-      if (!customerName) {
-        const fallbackCust = fullText.match(/(?:Customer|Bill\s*To|Sold\s*To|Name)\s*[:\-]\s*([^\n\r]+)/i);
-        customerName = (fallbackCust ? fallbackCust[1] : '').trim() || 'Invoice Walk-In';
-      }
-      customerName = formatTitleCaseName(customerName);
+      const phoneMatch = custSearchSpace.match(/(?:M\/P|S\/P|Phone|Tel)?\s*[:#-]?\s*(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/i);
+      const phone = phoneMatch ? phoneMatch[1].trim() : 'N/A';
 
-      // Extract Mobile/Primary Phone (M/P) and Secondary Phone (S/P) from top-middle first, then full text
-      const contactSearchPool = topMiddleText || fullText;
-      const phoneMatches = [...contactSearchPool.matchAll(/(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/g)]
-        .map(m => m[1].replace(/[^\d]/g, ''))
-        .filter(d => d.length === 10 && d !== '7637801920') // exclude Store #02 main phone
-        .map(d => `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`);
-      const uniquePhones = [...new Set(phoneMatches)];
-      if (uniquePhones.length > 0) {
-        phone = uniquePhones.join(', ');
-      }
+      const emailMatch = custSearchSpace.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+      const email = emailMatch ? emailMatch[1].toLowerCase() : 'N/A';
 
-      // Extract Email from top-middle first, then full text
-      const emailMatch =
-        contactSearchPool.match(/(?:EMAIL\s*[:\-]?\s*)?([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i) ||
-        fullText.match(/([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
-      if (emailMatch && emailMatch[1] && !/none|n\/a/i.test(emailMatch[1])) {
-        email = emailMatch[1].trim();
-      }
+      const streetLine = custLines.find(l => /^\d+\s+[A-Z0-9]/i.test(l) && !/(?:M\/P|S\/P|EMAIL)/i.test(l));
+      const cityStateZipLine = custLines.find(l => /[A-Z\s]+,\s*[A-Z]{2}\s*\d{5}/i.test(l));
+      const addressParts = [streetLine, cityStateZipLine].filter(Boolean);
+      const address = addressParts.length ? formatTitleCaseName(addressParts.join(', ')).replace(/,\s*([A-Za-z]{2})\s+(\d{5})/, (_, st, zip) => `, ${st.toUpperCase()} ${zip}`) : 'N/A';
 
-      if (address === 'N/A') {
-        const streetMatch = fullText.match(/(\d{1,6}\s+[A-Za-z0-9\s.#-]+(?:St|Ave|Rd|Dr|Ln|Ct|Blvd|Way|Pkwy|Cir|Pl|Ter|Trl|Hwy)[^\n\r]*)/i);
-        if (streetMatch && streetMatch[1]) {
-          address = streetMatch[1].trim();
-        }
-      }
-
-      // -----------------------------------------------------------------------
-      // 3. FINANCIALS & LINE ITEMS
-      // -----------------------------------------------------------------------
-      const findAmount = patterns => {
-        for (const re of patterns) {
-          const m = fullText.match(re);
+      const findAmount = regexList => {
+        for (const rx of regexList) {
+          const m = cleanFullText.match(rx);
           if (m && m[1]) {
-            const val = parseFloat(String(m[1]).replace(/,/g, ''));
+            const val = parseFloat(m[1].replace(/,/g, ''));
             if (Number.isFinite(val)) return val;
           }
         }
         return 0;
       };
 
-      const grossSales = findAmount([/(?:Gross\s+Sales|Subtotal|Merchandise)\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-      const deliveryFee = findAmount([/Delivery(?:\s+Fee|\s+Chg)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-      const protectionPlan = findAmount([
-        /(?:SlumberCare|WI\s*Plus|Protection(?:\s+Plan)?|UNAPLUS|UNABASE)[^\n\r$]*?\$?\s*([\d,]+\.\d{2})/i,
-        /Protection(?:\s+Plan)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
+      const subtotal = findAmount([
+        /Gross\s+Sales\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i,
+        /Merchandise\s+Subtotal\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i,
+        /Subtotal\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
       ]);
-      const taxAmount = findAmount([/(?:Sales\s+)?Tax\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-
-      // Merchandise subtotal excludes protection plan if grossSales already bundled it
-      let subtotal = grossSales;
-      if (subtotal > 0 && protectionPlan > 0 && subtotal >= protectionPlan) {
-        // Check if invoice listed Subtotal separately from Gross Sales
-        const explicitSub = findAmount([/\bSubtotal\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
-        if (explicitSub > 0 && explicitSub < grossSales) {
-          subtotal = explicitSub;
-        } else if (Math.abs((grossSales + deliveryFee + taxAmount) - findAmount([/(?:Grand\s+)?Total\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i])) < 0.05) {
-          subtotal = Number((grossSales - protectionPlan).toFixed(2));
-        }
-      }
+      const deliveryFee = findAmount([
+        /Delivery(?:\s+Fee|\s+Charge)?\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
+      ]);
+      const protectionPlan = findAmount([
+        /(?:SlumberCare|Protection\s+Plan|Plus\s+Plan)\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
+      ]);
+      const taxAmount = findAmount([
+        /(?:Sales\s+)?Tax\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i
+      ]);
 
       let totalCost = findAmount([/(?:Grand\s+)?Total\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i]);
       if (!totalCost) {
         totalCost = Number((subtotal + deliveryFee + protectionPlan + taxAmount).toFixed(2));
       }
 
-      // Extract Slumberland SKU item lines (e.g., QK..., X..., UNAPLUS, 4-5 digit item codes)
-      const itemLines = fullText
-        .split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(l => /^(?:QK\d{5,}|X\d{5,}|UNA(?:PLUS|BASE)|\d{4,6}[-\s])/i.test(l) && !/slumberland|fridley|763-780/i.test(l));
-
-      let itemsPurchased = '';
-      if (itemLines.length > 0) {
-        itemsPurchased = itemLines
-          .map(l => l.replace(/\s+\$?[\d,]+\.\d{2}.*$/, '').trim())
-          .join(', ');
-      } else {
-        const itemsMatch = fullText.match(/(?:Items?|Description|Merchandise)\s*[:\-]\s*([^\n\r]+)/i);
+      // Extract itemized products from the Middle Items Table (Qty | Location | Product | Vendor | Vendor Stock # / Description | Retail)
+      let itemsPurchased = extractSlumberlandLineItems(itemsTableText || cleanFullText);
+      if (!itemsPurchased && itemsTableText) {
+        itemsPurchased = extractSlumberlandLineItems(cleanFullText);
+      }
+      if (!itemsPurchased) {
+        const itemsMatch = cleanFullText.match(/(?:Items?|Description|Merchandise)\s*[:\-]\s*([^\n\r]+)/i);
         itemsPurchased = (itemsMatch ? itemsMatch[1] : '').trim() || 'Extracted Invoice Items (Review Details)';
       }
 
       const balMatch = fullText.match(/Balance\s+Due\s*[:$]?\s*\$?\s*([\d,]+\.\d{2})/i);
       const balanceDue = balMatch ? parseFloat(balMatch[1].replace(/,/g, '')) : 0;
-      const paidInFull = !(balanceDue > 0.01);
+      const paidInFull = balMatch ? balanceDue <= 0.01 : true;
+      const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan).toFixed(2));
 
       return {
         orderNumber,
         orderDate,
         deliveryDate,
+        deliveryMethod,
         customerName,
         phone,
         email,
         address,
         itemsPurchased,
-        subtotal,
-        deliveryFee,
-        protectionPlan,
-        taxAmount,
-        totalCost,
-        status: paidInFull ? 'Confirmed' : 'Pending',
-        paidInFull
+        subtotal: Number(subtotal.toFixed(2)),
+        deliveryFee: Number(deliveryFee.toFixed(2)),
+        protectionPlan: Number(protectionPlan.toFixed(2)),
+        taxAmount: Number(taxAmount.toFixed(2)),
+        goalEligibleCost,
+        totalCost: Number(totalCost.toFixed(2)),
+        status: 'Confirmed',
+        paidInFull,
+        isSplit: false
       };
     }
 
     function reparseInvoiceRawText() {
-      const rawText = document.getElementById('invoiceRawTextArea')?.value || '';
-      const parsed = parseInvoiceText(rawText);
+      const raw = document.getElementById('invoiceRawTextArea')?.value || '';
+      if (!raw.trim()) {
+        latestExtractedOrder = null;
+        return;
+      }
+      const parsed = parseInvoiceText(raw);
       latestExtractedOrder = parsed;
 
-      const setVal = (id, v) => {
+      const setTxt = (id, v) => {
         const el = document.getElementById(id);
         if (el) el.textContent = v;
       };
-      setVal('parsedPreviewTitle', `${parsed.customerName} — ${parsed.itemsPurchased}`);
-      setVal('parsedOrderNumVal', parsed.orderNumber);
-      setVal('parsedOrderDateVal', `${parsed.orderDate} • ${parsed.deliveryDate}`);
-      setVal('parsedCustomerVal', parsed.customerName);
-      setVal('parsedTotalVal', `${formatCurrency(parsed.totalCost)} (${parsed.paidInFull ? 'Paid ✓' : 'Due'})`);
-      setVal('parsedPhoneVal', parsed.phone || 'N/A');
-      setVal('parsedEmailVal', parsed.email || 'N/A');
-      setVal('parsedAddressVal', parsed.address || 'N/A');
+      setTxt('parsedPreviewTitle', parsed.itemsPurchased);
+      setTxt('parsedOrderNumVal', parsed.orderNumber);
+      setTxt('parsedOrderDateVal', parsed.orderDate);
+      setTxt('parsedDeliveryVal', `${parsed.deliveryDate} • ${parsed.deliveryMethod}`);
+      setTxt('parsedCustomerVal', parsed.customerName);
+      setTxt('parsedTotalVal', `${formatCurrency(parsed.totalCost)} (${parsed.paidInFull ? 'Paid ✓' : 'Due'})`);
+      setTxt('parsedPhoneVal', parsed.phone);
+      setTxt('parsedEmailVal', parsed.email);
+      setTxt('parsedAddressVal', parsed.address);
     }
 
     function openExtractedOrderInForm() {
-      const parsed = latestExtractedOrder || parseInvoiceText(document.getElementById('invoiceRawTextArea')?.value || '');
+      const raw = document.getElementById('invoiceRawTextArea')?.value || '';
+      if (!latestExtractedOrder && raw.trim()) {
+        reparseInvoiceRawText();
+      }
+      if (!latestExtractedOrder) {
+        showToast('Upload or paste an invoice first before opening in the form.', 'warning');
+        return;
+      }
+      const data = latestExtractedOrder;
       closeInvoiceUploadModal();
       openOrderModal(null);
-      document.getElementById('orderNumberInput').value = parsed.orderNumber;
-      document.getElementById('orderDateInput').value = parsed.orderDate;
-      document.getElementById('deliveryDateInput').value = parsed.deliveryDate === 'N/A' ? '' : parsed.deliveryDate;
-      document.getElementById('orderCustomerInput').value = parsed.customerName;
-      document.getElementById('orderPhoneInput').value = parsed.phone === 'N/A' ? '' : parsed.phone;
-      document.getElementById('orderEmailInput').value = parsed.email === 'N/A' ? '' : parsed.email;
-      document.getElementById('orderAddressInput').value = parsed.address === 'N/A' ? '' : parsed.address;
-      document.getElementById('orderItemsInput').value = parsed.itemsPurchased;
-      document.getElementById('orderSubtotalInput').value = parsed.subtotal.toFixed(2);
-      document.getElementById('orderDeliveryFeeInput').value = parsed.deliveryFee.toFixed(2);
-      document.getElementById('orderProtectionInput').value = parsed.protectionPlan.toFixed(2);
-      document.getElementById('orderTaxInput').value = parsed.taxAmount.toFixed(2);
-      document.getElementById('orderStatusInput').value = parsed.status || 'Confirmed';
-      document.getElementById('orderPaidCheckbox').checked = parsed.paidInFull;
+
+      document.getElementById('orderNumberInput').value = data.orderNumber || '';
+      document.getElementById('orderDateInput').value = data.orderDate || (settings.activeDate || getLocalTodayISO());
+      document.getElementById('deliveryDateInput').value = cleanDeliveryDateValue(data.deliveryDate) === 'N/A' ? '' : cleanDeliveryDateValue(data.deliveryDate);
+      document.getElementById('deliveryMethodInput').value = normalizeDeliveryMethod(data.deliveryMethod, data.deliveryDate);
+      document.getElementById('orderCustomerInput').value = data.customerName || '';
+      document.getElementById('orderPhoneInput').value = data.phone === 'N/A' ? '' : (data.phone || '');
+      document.getElementById('orderEmailInput').value = data.email === 'N/A' ? '' : (data.email || '');
+      document.getElementById('orderAddressInput').value = data.address === 'N/A' ? '' : (data.address || '');
+      document.getElementById('orderItemsInput').value = data.itemsPurchased || '';
+      document.getElementById('orderSubtotalInput').value = (Number(data.subtotal) || 0).toFixed(2);
+      document.getElementById('orderDeliveryFeeInput').value = (Number(data.deliveryFee) || 0).toFixed(2);
+      document.getElementById('orderProtectionInput').value = (Number(data.protectionPlan) || 0).toFixed(2);
+      document.getElementById('orderTaxInput').value = (Number(data.taxAmount) || 0).toFixed(2);
+      document.getElementById('orderStatusInput').value = data.status || 'Confirmed';
+      document.getElementById('orderPaidCheckbox').checked = Boolean(data.paidInFull);
       recalcOrderTotal();
     }
 
     function quickAddExtractedOrderDirectly() {
-      const parsed = latestExtractedOrder || parseInvoiceText(document.getElementById('invoiceRawTextArea')?.value || '');
-      const goalEligible = Number((parsed.subtotal + parsed.deliveryFee + parsed.protectionPlan).toFixed(2));
-      const newOrder = {
+      const raw = document.getElementById('invoiceRawTextArea')?.value || '';
+      if (!latestExtractedOrder && raw.trim()) {
+        reparseInvoiceRawText();
+      }
+      if (!latestExtractedOrder) {
+        showToast('Upload or paste an invoice first to quick-add.', 'warning');
+        return;
+      }
+      const payload = {
+        ...latestExtractedOrder,
         id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        orderNumber: parsed.orderNumber,
-        orderDate: parsed.orderDate,
-        deliveryDate: parsed.deliveryDate,
-        customerName: parsed.customerName,
-        phone: parsed.phone,
-        email: parsed.email || 'N/A',
-        address: parsed.address || 'N/A',
-        itemsPurchased: parsed.itemsPurchased,
-        subtotal: parsed.subtotal,
-        deliveryFee: parsed.deliveryFee,
-        protectionPlan: parsed.protectionPlan,
-        taxAmount: parsed.taxAmount,
-        goalEligibleCost: goalEligible,
-        totalCost: parsed.totalCost || Number((goalEligible + parsed.taxAmount).toFixed(2)),
-        status: parsed.status,
-        paidInFull: parsed.paidInFull,
-        isSplit: false,
         createdAt: new Date().toISOString()
       };
-      orders.unshift(newOrder);
+      orders.unshift(payload);
       saveToStorage();
       renderAll();
       closeInvoiceUploadModal();
-      showToast(`Added extracted order ${newOrder.orderNumber} to tracker!`, 'success');
+      showToast(`Quick-added order ${payload.orderNumber} (${formatCurrency(payload.totalCost)})!`, 'success');
     }
 
     // =========================================================================
-    // CUSTOMER PIPELINE RENDERING, MODAL & ACTIONS
+    // CUSTOMER PIPELINE MANAGEMENT
     // =========================================================================
     function getPipelineStatusBadge(status) {
       const map = {
-        Prospect: 'bg-sky-100 text-sky-800 border-sky-200',
+        Prospect: 'bg-blue-100 text-blue-800 border-blue-200',
         'Following Up': 'bg-amber-100 text-amber-800 border-amber-200',
         'Quote Sent': 'bg-indigo-100 text-indigo-800 border-indigo-200',
         Converted: 'bg-emerald-100 text-emerald-800 border-emerald-200',
         Lost: 'bg-slate-200 text-slate-700 border-slate-300'
       };
-      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${map[status] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHTML(status || 'Prospect')}</span>`;
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${map[status] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHTML(status)}</span>`;
     }
 
     function renderPipelineTable() {
@@ -3405,7 +3545,7 @@
       const filtered = pipeline.filter(l => {
         if (stageFilter !== 'ALL' && l.status !== stageFilter) return false;
         if (!query) return true;
-        return [l.customerName, l.phone, l.email, l.address, l.interest, l.status, l.notes, l.lastInteraction]
+        return [l.customerName, l.phone, l.email, l.address, l.interest, l.status, l.notes]
           .join(' ').toLowerCase().includes(query);
       });
 
@@ -3421,22 +3561,22 @@
           <td class="px-3.5 py-3 font-bold text-slate-900 whitespace-nowrap">${escapeHTML(l.customerName)}</td>
           <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(cleanNA(l.phone))}</td>
           <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(cleanNA(l.email))}</td>
-          <td class="px-3.5 py-3 text-slate-600 max-w-[180px] truncate" title="${escapeHTML(cleanNA(l.address))}">${escapeHTML(cleanNA(l.address))}</td>
+          <td class="px-3.5 py-3 text-slate-600 max-w-[160px] truncate" title="${escapeHTML(cleanNA(l.address))}">${escapeHTML(cleanNA(l.address))}</td>
           <td class="px-3.5 py-3 text-slate-700 max-w-[260px]">${escapeHTML(l.interest)}</td>
-          <td class="px-3.5 py-3 text-right whitespace-nowrap font-extrabold text-[#1E3A5F]">${formatCurrency(l.budgetAmount)}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(cleanNA(l.lastInteraction))}</td>
+          <td class="px-3.5 py-3 text-right whitespace-nowrap font-bold text-[#1E3A5F]">${formatCurrency(l.budgetAmount)}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(l.lastInteraction || '')}</td>
           <td class="px-3.5 py-3 whitespace-nowrap">${getPipelineStatusBadge(l.status)}</td>
-          <td class="px-3.5 py-3 text-slate-600 max-w-[220px]">${escapeHTML(cleanNA(l.notes))}</td>
+          <td class="px-3.5 py-3 text-slate-600 max-w-[220px]">${escapeHTML(l.notes || '')}</td>
           <td class="px-3.5 py-3 text-center whitespace-nowrap">
-            <button onclick="toggleLeadContacted('${l.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition ${l.contacted ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-              ${l.contacted ? '✓ Yes' : 'No'}
+            <button onclick="toggleLeadContacted('${l.id}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold cursor-pointer transition ${l.contacted ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              ${l.contacted ? '✓ Yes' : 'Pending'}
             </button>
           </td>
           <td class="px-3.5 py-3 text-right whitespace-nowrap">
-            <button onclick="convertLeadToOrder('${l.id}')" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Convert Lead to Sales Order">
+            <button onclick="convertLeadToOrder('${l.id}')" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition cursor-pointer" title="Convert Lead to Sales Order">
               <i class="fa-solid fa-file-circle-plus"></i>
             </button>
-            <button onclick="openLeadModal('${l.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#2B547E] hover:bg-slate-100 transition cursor-pointer" title="Edit Lead">
+            <button onclick="openLeadModal('${l.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#1E3A5F] hover:bg-slate-100 transition cursor-pointer" title="Edit Lead">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>
             <button onclick="confirmDeleteLead('${l.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Delete Lead">
@@ -3464,15 +3604,14 @@
         document.getElementById('leadAddressInput').value = l.address === 'N/A' ? '' : (l.address || '');
         document.getElementById('leadInterestInput').value = l.interest || '';
         document.getElementById('leadBudgetInput').value = Number(l.budgetAmount || 0).toFixed(2);
-        document.getElementById('leadDateInput').value = l.lastInteraction && l.lastInteraction !== 'N/A'
-          ? l.lastInteraction
-          : (settings.activeDate || getLocalTodayISO());
+        document.getElementById('leadDateInput').value = l.lastInteraction || (settings.activeDate || getLocalTodayISO());
         document.getElementById('leadStatusInput').value = l.status || 'Prospect';
-        document.getElementById('leadNotesInput').value = l.notes === 'N/A' ? '' : (l.notes || '');
+        document.getElementById('leadNotesInput').value = l.notes || '';
         document.getElementById('leadContactedCheckbox').checked = Boolean(l.contacted);
       } else {
         titleEl.textContent = 'Add Customer Pipeline Lead';
         document.getElementById('leadDateInput').value = settings.activeDate || getLocalTodayISO();
+        document.getElementById('leadContactedCheckbox').checked = true;
       }
 
       modal.classList.remove('hidden');
@@ -3485,7 +3624,7 @@
     function saveLeadForm(e) {
       e.preventDefault();
       const editId = document.getElementById('leadEditId').value;
-      const budget = parseFloat(document.getElementById('leadBudgetInput').value) || 0;
+      const existing = editId ? pipeline.find(l => l.id === editId) : null;
       const payload = {
         id: editId || `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         customerName: document.getElementById('leadNameInput').value.trim(),
@@ -3493,17 +3632,18 @@
         email: cleanNA(document.getElementById('leadEmailInput').value),
         address: cleanNA(document.getElementById('leadAddressInput').value),
         interest: document.getElementById('leadInterestInput').value.trim(),
-        budgetAmount: Number(budget.toFixed(2)),
+        budgetAmount: Number((parseFloat(document.getElementById('leadBudgetInput').value) || 0).toFixed(2)),
         lastInteraction: document.getElementById('leadDateInput').value || (settings.activeDate || getLocalTodayISO()),
-        status: document.getElementById('leadStatusInput').value,
-        notes: cleanNA(document.getElementById('leadNotesInput').value),
-        contacted: document.getElementById('leadContactedCheckbox').checked
+        status: document.getElementById('leadStatusInput').value || 'Prospect',
+        notes: document.getElementById('leadNotesInput').value.trim(),
+        contacted: document.getElementById('leadContactedCheckbox').checked,
+        createdAt: existing?.createdAt || new Date().toISOString()
       };
 
       if (editId) {
         const idx = pipeline.findIndex(l => l.id === editId);
         if (idx !== -1) pipeline[idx] = payload;
-        showToast(`Updated pipeline lead ${payload.customerName}.`, 'success');
+        showToast(`Updated pipeline lead for ${payload.customerName}.`, 'success');
       } else {
         pipeline.unshift(payload);
         showToast(`Added ${payload.customerName} to Customer Pipeline.`, 'success');
@@ -3518,7 +3658,6 @@
       const lead = pipeline.find(l => l.id === leadId);
       if (!lead) return;
       lead.contacted = !lead.contacted;
-      lead.lastInteraction = settings.activeDate || getLocalTodayISO();
       saveToStorage();
       renderAll();
     }
@@ -3526,7 +3665,6 @@
     function convertLeadToOrder(leadId) {
       const lead = pipeline.find(l => l.id === leadId);
       if (!lead) return;
-      switchTab('orders');
       openOrderModal(null);
       document.getElementById('orderFromLeadId').value = lead.id;
       document.getElementById('orderCustomerInput').value = lead.customerName || '';
@@ -3534,15 +3672,17 @@
       document.getElementById('orderEmailInput').value = lead.email === 'N/A' ? '' : (lead.email || '');
       document.getElementById('orderAddressInput').value = lead.address === 'N/A' ? '' : (lead.address || '');
       document.getElementById('orderItemsInput').value = lead.interest || '';
-      document.getElementById('orderSubtotalInput').value = Number(lead.budgetAmount || 0).toFixed(2);
-      recalcOrderTotal();
-      showToast(`Prefilled order form from ${lead.customerName}'s quote.`, 'info');
+      if (Number(lead.budgetAmount) > 0) {
+        document.getElementById('orderSubtotalInput').value = Number(lead.budgetAmount).toFixed(2);
+        recalcOrderTotal();
+      }
+      showToast(`Pre-filled Sales Order from ${lead.customerName}'s lead.`, 'info');
     }
 
     function confirmDeleteLead(leadId) {
       const lead = pipeline.find(l => l.id === leadId);
       if (!lead) return;
-      openConfirmModal('Remove Pipeline Lead', `Delete ${lead.customerName} from the Customer Pipeline?`, () => {
+      openConfirmModal('Delete Pipeline Lead', `Remove ${lead.customerName} from your customer pipeline?`, () => {
         pipeline = pipeline.filter(l => l.id !== leadId);
         saveToStorage();
         renderAll();
@@ -3552,20 +3692,18 @@
     }
 
     // =========================================================================
-    // CONFIRMATION MODAL, CLEAR WORKSPACE & CSV / JSON EXPORT-IMPORT
+    // CONFIRMATION MODAL, WORKSPACE RESET & CSV EXPORT
     // =========================================================================
     let pendingConfirmCallback = null;
 
     function openConfirmModal(title, message, onConfirm) {
-      document.getElementById('confirmModalTitle').textContent = title || 'Confirm Action';
-      document.getElementById('confirmModalMessage').textContent = message || 'Are you sure?';
-      pendingConfirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
       const btn = document.getElementById('confirmModalActionBtn');
-      if (btn) {
-        btn.onclick = () => {
-          if (pendingConfirmCallback) pendingConfirmCallback();
-        };
-      }
+      btn.onclick = () => {
+        if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+      };
       document.getElementById('confirmModal').classList.remove('hidden');
     }
 
@@ -3579,61 +3717,414 @@
       pipeline = [];
       tasks = [];
       saveToStorage();
-      closeConfirmModal();
       renderAll();
-      showToast('Cleared all orders, pipeline leads, and tasks.', 'success');
-    }
-
-    function csvEscape(val) {
-      const str = String(val ?? '');
-      return `"${str.replace(/"/g, '""')}"`;
+      closeConfirmModal();
+      showToast('Cleared all orders, pipeline leads, and tasks.', 'info');
     }
 
     function exportCurrentCSV() {
+      const activeDate = settings.activeDate || getLocalTodayISO();
+      let filename = `slumberland-orders-${activeDate}.csv`;
       let rows = [];
-      let filename = `slumberland_s02_${currentTab}_${settings.activeDate || getLocalTodayISO()}.csv`;
 
       if (currentTab === 'pipeline') {
-        rows.push(['Customer Name', 'Phone', 'Email', 'Address', 'Interest', 'Budget / Quote', 'Last Interaction', 'Status', 'Notes', 'Contacted'].map(csvEscape).join(','));
+        filename = `slumberland-pipeline-${activeDate}.csv`;
+        rows.push(['Customer Name', 'Phone', 'Email', 'Address', 'Interest', 'Budget / Quote', 'Last Interaction', 'Status', 'Contacted', 'Notes']);
         pipeline.forEach(l => {
-          rows.push([
-            l.customerName, l.phone, l.email, l.address, l.interest,
-            getOrderSubtotal({ subtotal: l.budgetAmount }).toFixed(2), l.lastInteraction, l.status, l.notes, l.contacted ? 'Yes' : 'No'
-          ].map(csvEscape).join(','));
-        });
-      } else if (currentTab === 'tasks') {
-        rows.push(['Task', 'Due Date', 'Due Time', 'Priority', 'Linked Ref', 'Notes', 'Completed'].map(csvEscape).join(','));
-        tasks.forEach(t => {
-          rows.push([t.title, t.dueDate, t.dueTime, t.priority, t.linkedRef, t.notes, t.completed ? 'Yes' : 'No'].map(csvEscape).join(','));
+          rows.push([l.customerName, cleanNA(l.phone), cleanNA(l.email), cleanNA(l.address), l.interest, Number(l.budgetAmount || 0).toFixed(2), l.lastInteraction, l.status, l.contacted ? 'Yes' : 'No', l.notes || '']);
         });
       } else {
-        rows.push(['Order Number', 'Order Date', 'Delivery Date', 'Customer', 'Phone', 'Email', 'Address', 'Items Purchased', 'Subtotal', 'Delivery Fee', 'Protection Plan', 'Tax', 'Grand Total', 'Status', 'Paid in Full', 'Split Sale'].map(csvEscape).join(','));
+        rows.push(['Order Number', 'Order Date', 'Delivery Date', 'Delivery Method', 'Customer Name', 'Phone', 'Email', 'Address', 'Items Purchased', 'Subtotal', 'Delivery Fee', 'Protection Plan', 'Tax', 'Grand Total', 'Status', 'Paid In Full', '50/50 Split']);
         orders.forEach(o => {
           rows.push([
-            o.orderNumber, o.orderDate, o.deliveryDate, o.customerName, o.phone, o.email, o.address,
-            o.itemsPurchased, getOrderSubtotal(o).toFixed(2), getOrderDelivery(o).toFixed(2),
-            getOrderProtection(o).toFixed(2), getOrderTax(o).toFixed(2), getOrderGrandTotal(o).toFixed(2),
-            o.status, o.paidInFull ? 'Yes' : 'No', o.isSplit ? 'Yes' : 'No'
-          ].map(csvEscape).join(','));
+            o.orderNumber, o.orderDate, cleanDeliveryDateValue(o.deliveryDate), normalizeDeliveryMethod(o.deliveryMethod, o.deliveryDate), o.customerName, cleanNA(o.phone), cleanNA(o.email), cleanNA(o.address),
+            o.itemsPurchased, getOrderSubtotal(o).toFixed(2), getOrderDelivery(o).toFixed(2), getOrderProtection(o).toFixed(2),
+            getOrderTax(o).toFixed(2), getOrderGrandTotal(o).toFixed(2), o.status, o.paidInFull ? 'Yes' : 'No', o.isSplit ? 'Yes' : 'No'
+          ]);
         });
       }
 
-      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const csvContent = rows.map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
+      a.remove();
       URL.revokeObjectURL(url);
       showToast(`Exported ${filename}.`, 'success');
     }
 
+    // =========================================================================
+    // FIREBASE CLOUD SYNC, AUTHENTICATION & JSON BACKUP
+    // =========================================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyClL0mgPeU6IzVA25GYqRrOSmcRY17lseM",
+      authDomain: "slumbertrack-7fc28.firebaseapp.com",
+      projectId: "slumbertrack-7fc28",
+      storageBucket: "slumbertrack-7fc28.firebasestorage.app",
+      messagingSenderId: "488874725610",
+      appId: "1:488874725610:web:055766b35af06a44088793"
+    };
+
+    let firebaseAppInstance = null;
+    let firebaseAuthInstance = null;
+    let firestoreDbInstance = null;
+    let currentCloudUser = null;
+    let firestoreUnsubscribe = null;
+    let pendingCloudSnapshotData = null;
+    let emailAuthMode = 'login';
+    let lastPushedJsonHash = '';
+
+    function getActiveFirebaseConfig() {
+      try {
+        const customRaw = localStorage.getItem(BASE_STORAGE_KEYS.FIREBASE_CONFIG);
+        if (customRaw) {
+          const parsed = JSON.parse(customRaw);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function openCloudSyncModal() {
+      refreshCloudModalUI();
+      document.getElementById('cloudSyncModal').classList.remove('hidden');
+    }
+
+    function closeCloudSyncModal() {
+      document.getElementById('cloudSyncModal').classList.add('hidden');
+    }
+
+    function setEmailAuthMode(mode) {
+      emailAuthMode = mode;
+    }
+
+    function updateCloudHeaderStatus(state, label) {
+      const btn = document.getElementById('cloudSyncHeaderBtn');
+      const dot = document.getElementById('cloudSyncStatusDot');
+      const txt = document.getElementById('cloudSyncStatusText');
+      if (txt) txt.textContent = label;
+      if (!btn || !dot) return;
+
+      if (state === 'synced') {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/40 text-emerald-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+      } else if (state === 'syncing') {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-300/40 text-blue-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-blue-400 animate-pulse shrink-0';
+      } else {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      }
+    }
+
+    function refreshCloudModalUI() {
+      const signedIn = Boolean(currentCloudUser);
+      document.getElementById('cloudSignInPanel')?.classList.toggle('hidden', signedIn);
+      document.getElementById('cloudSignedInActions')?.classList.toggle('hidden', !signedIn);
+
+      const titleEl = document.getElementById('cloudModalAccountTitle');
+      const subEl = document.getElementById('cloudModalAccountSub');
+      const iconBox = document.getElementById('cloudModalBadgeIcon');
+
+      if (signedIn) {
+        const who = userProfile.associateName || currentCloudUser.displayName || currentCloudUser.email || 'Cloud Associate';
+        if (titleEl) titleEl.textContent = `Connected: ${who}`;
+        if (subEl) subEl.textContent = `${currentCloudUser.email || 'Anonymous Session'} • ${getFormattedStoreBadge()}`;
+        if (iconBox) {
+          iconBox.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+          iconBox.innerHTML = '<i class="fa-solid fa-cloud-check text-lg"></i>';
+        }
+      } else {
+        if (titleEl) titleEl.textContent = 'Local Browser Mode (Offline Cache)';
+        if (subEl) subEl.textContent = 'Sign in below to load your own private profile and sync live across devices.';
+        if (iconBox) {
+          iconBox.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+          iconBox.innerHTML = '<i class="fa-solid fa-hard-drive text-lg"></i>';
+        }
+      }
+    }
+
+    function initFirebaseCloudSync() {
+      if (typeof firebase === 'undefined') return;
+      try {
+        const cfg = getActiveFirebaseConfig();
+        if (!firebase.apps.length) {
+          firebaseAppInstance = firebase.initializeApp(cfg);
+        } else {
+          firebaseAppInstance = firebase.app();
+        }
+        firebaseAuthInstance = firebase.auth();
+        firestoreDbInstance = firebase.firestore();
+
+        firebaseAuthInstance.onAuthStateChanged(async user => {
+          if (firestoreUnsubscribe) {
+            firestoreUnsubscribe();
+            firestoreUnsubscribe = null;
+          }
+          currentCloudUser = user || null;
+
+          if (!user) {
+            loadFromStorage('guest', null);
+            applySettingsToUI();
+            renderAll();
+            updateCloudHeaderStatus('local', 'Local Mode — Sign in to Sync');
+            refreshCloudModalUI();
+            return;
+          }
+
+          loadFromStorage(user.uid, user);
+          applySettingsToUI();
+          renderAll();
+          updateCloudHeaderStatus('syncing', `Syncing (${userProfile.associateName})...`);
+          refreshCloudModalUI();
+          attachFirestoreUserListener(user);
+        });
+      } catch (err) {
+        console.warn('Firebase initialization skipped or failed:', err);
+      }
+    }
+
+    function attachFirestoreUserListener(user) {
+      if (!firestoreDbInstance || !user) return;
+      const docRef = firestoreDbInstance.collection('slumberland_trackers').doc(user.uid);
+      let initialChecked = false;
+
+      firestoreUnsubscribe = docRef.onSnapshot(snap => {
+        const hasLocalData = orders.length > 0 || pipeline.length > 0 || tasks.length > 0;
+        const cloudData = snap.exists ? snap.data() : null;
+        const hasCloudData = Boolean(
+          cloudData && (
+            (Array.isArray(cloudData.orders) && cloudData.orders.length > 0) ||
+            (Array.isArray(cloudData.pipeline) && cloudData.pipeline.length > 0) ||
+            (Array.isArray(cloudData.tasks) && cloudData.tasks.length > 0)
+          )
+        );
+
+        if (!initialChecked) {
+          initialChecked = true;
+          if (hasLocalData && hasCloudData) {
+            const localSig = JSON.stringify({ orders, pipeline, tasks });
+            const cloudSig = JSON.stringify({
+              orders: cloudData.orders || [],
+              pipeline: cloudData.pipeline || [],
+              tasks: cloudData.tasks || []
+            });
+            if (localSig !== cloudSig) {
+              pendingCloudSnapshotData = cloudData;
+              document.getElementById('cloudMigrationPrompt')?.classList.remove('hidden');
+              updateCloudHeaderStatus('synced', `Cloud Ready • ${userProfile.associateName}`);
+              return;
+            }
+          } else if (hasLocalData && !hasCloudData) {
+            pushStateToFirestore(true);
+            updateCloudHeaderStatus('synced', `Synced • ${userProfile.associateName}`);
+            return;
+          }
+        }
+
+        if (cloudData) {
+          applyCloudSnapshot(cloudData);
+          if (!userProfile.profileCompleted && !cloudData.profile?.profileCompleted) {
+            openProfileModal(true);
+          }
+        } else if (!userProfile.profileCompleted) {
+          openProfileModal(true);
+        }
+
+        updateCloudHeaderStatus('synced', `Synced • ${userProfile.associateName}`);
+        refreshCloudModalUI();
+      }, err => {
+        console.error('Firestore listener error:', err);
+        updateCloudHeaderStatus('local', 'Cloud Sync Offline');
+      });
+    }
+
+    function applyCloudSnapshot(data) {
+      if (!data || typeof data !== 'object') return;
+      if (Array.isArray(data.orders)) orders = data.orders;
+      if (Array.isArray(data.pipeline)) pipeline = data.pipeline;
+      if (Array.isArray(data.tasks)) tasks = data.tasks;
+      if (data.settings && typeof data.settings === 'object') {
+        settings = { ...getDefaultSettings(), ...data.settings };
+      }
+      if (data.profile && typeof data.profile === 'object') {
+        userProfile = { ...getDefaultProfile(currentCloudUser), ...data.profile };
+      }
+
+      lastPushedJsonHash = JSON.stringify({ orders, pipeline, tasks, settings, profile: userProfile });
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), JSON.stringify(orders));
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), JSON.stringify(pipeline));
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), JSON.stringify(tasks));
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), JSON.stringify(settings));
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE), JSON.stringify(userProfile));
+
+      applyProfileToUI();
+      applySettingsToUI();
+      renderAll();
+    }
+
+    function resolveCloudMigration(strategy) {
+      const cloudData = pendingCloudSnapshotData || {};
+      document.getElementById('cloudMigrationPrompt')?.classList.add('hidden');
+      pendingCloudSnapshotData = null;
+
+      if (strategy === 'USE_CLOUD') {
+        applyCloudSnapshot(cloudData);
+        showToast('Loaded your cloud account records.', 'success');
+      } else if (strategy === 'MERGE_BOTH') {
+        const mergeById = (localArr, cloudArr) => {
+          const map = new Map();
+          (cloudArr || []).forEach(item => { if (item?.id) map.set(item.id, item); });
+          (localArr || []).forEach(item => { if (item?.id) map.set(item.id, item); });
+          return Array.from(map.values());
+        };
+        orders = mergeById(orders, cloudData.orders);
+        pipeline = mergeById(pipeline, cloudData.pipeline);
+        tasks = mergeById(tasks, cloudData.tasks);
+        saveToStorage();
+        pushStateToFirestore(true);
+        renderAll();
+        showToast('Merged local and cloud records!', 'success');
+      } else {
+        pushStateToFirestore(true);
+        showToast('Uploaded local device records to cloud.', 'success');
+      }
+    }
+
+    async function pushStateToFirestore(force = false) {
+      if (!firestoreDbInstance || !currentCloudUser) return;
+      const payload = {
+        associate: userProfile.associateName || 'Sales Associate',
+        store: getFormattedStoreBadge(),
+        updatedAt: new Date().toISOString(),
+        profile: userProfile,
+        settings,
+        orders,
+        pipeline,
+        tasks
+      };
+      const sig = JSON.stringify({ orders, pipeline, tasks, settings, profile: userProfile });
+      if (!force && sig === lastPushedJsonHash) return;
+      lastPushedJsonHash = sig;
+
+      try {
+        await firestoreDbInstance.collection('slumberland_trackers').doc(currentCloudUser.uid).set(payload, { merge: true });
+        updateCloudHeaderStatus('synced', `Synced • ${userProfile.associateName}`);
+      } catch (err) {
+        console.error('Error pushing to Firestore:', err);
+      }
+    }
+
+    function forcePushLocalToCloud() {
+      if (!currentCloudUser) {
+        showToast('Sign in first to sync with cloud.', 'warning');
+        return;
+      }
+      pushStateToFirestore(true);
+      showToast('Cloud workspace synchronized!', 'success');
+    }
+
+    async function signInWithGoogle() {
+      if (!firebaseAuthInstance) return;
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await firebaseAuthInstance.signInWithPopup(provider);
+        closeCloudSyncModal();
+        showToast('Signed in with Google!', 'success');
+      } catch (err) {
+        console.error('Google Sign-In error:', err);
+        showToast(err.message || 'Google sign-in unavailable in this preview frame; use Email & Password below.', 'warning');
+      }
+    }
+
+    async function signInAnonymouslyQuick() {
+      if (!firebaseAuthInstance) return;
+      try {
+        await firebaseAuthInstance.signInAnonymously();
+        closeCloudSyncModal();
+        showToast('Started quick cloud session!', 'success');
+      } catch (err) {
+        console.error('Anonymous sign-in error:', err);
+        showToast(err.message || 'Could not start anonymous session.', 'error');
+      }
+    }
+
+    async function handleEmailPasswordAuth(e) {
+      e.preventDefault();
+      if (!firebaseAuthInstance) return;
+      const email = document.getElementById('cloudAuthEmail').value.trim();
+      const password = document.getElementById('cloudAuthPassword').value;
+      const displayName = document.getElementById('cloudAuthDisplayName')?.value.trim();
+      const storeInfo = document.getElementById('cloudAuthStoreInfo')?.value.trim();
+
+      try {
+        if (emailAuthMode === 'register') {
+          const cred = await firebaseAuthInstance.createUserWithEmailAndPassword(email, password);
+          if (displayName && cred.user) {
+            await cred.user.updateProfile({ displayName });
+          }
+          if (cred.user) {
+            loadFromStorage(cred.user.uid, cred.user);
+            if (displayName) userProfile.associateName = displayName;
+            if (storeInfo) {
+              const parts = storeInfo.split(/[–-]/);
+              userProfile.storeNumber = parts[0]?.replace(/store/i, '').trim() || '#02';
+              if (parts[1]) userProfile.storeLocation = parts[1].trim();
+            }
+            userProfile.profileCompleted = Boolean(displayName);
+            saveToStorage();
+          }
+          showToast('Created your personal cloud account!', 'success');
+        } else {
+          await firebaseAuthInstance.signInWithEmailAndPassword(email, password);
+          showToast('Signed in to your cloud workspace!', 'success');
+        }
+        closeCloudSyncModal();
+      } catch (err) {
+        console.error('Email auth error:', err);
+        showToast(err.message || 'Authentication failed. Check email/password.', 'error');
+      }
+    }
+
+    async function signOutCloud() {
+      if (!firebaseAuthInstance) return;
+      try {
+        await firebaseAuthInstance.signOut();
+        showToast('Signed out of cloud account.', 'info');
+      } catch (err) {
+        showToast('Error signing out.', 'error');
+      }
+    }
+
+    function saveCustomFirebaseConfig() {
+      const raw = document.getElementById('customFirebaseConfigInput')?.value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast('Config JSON must include apiKey and projectId.', 'warning');
+          return;
+        }
+        localStorage.setItem(BASE_STORAGE_KEYS.FIREBASE_CONFIG, JSON.stringify(parsed));
+        showToast('Saved custom Firebase config. Reloading tracker...', 'success');
+        setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        showToast('Invalid JSON format for Firebase config.', 'error');
+      }
+    }
+
+    function clearCustomFirebaseConfig() {
+      localStorage.removeItem(BASE_STORAGE_KEYS.FIREBASE_CONFIG);
+      showToast('Reset to default Firebase configuration. Reloading...', 'info');
+      setTimeout(() => window.location.reload(), 700);
+    }
+
     function downloadFullJSONBackup() {
       const snapshot = {
-        store: getFormattedStoreBadge(),
-        associate: userProfile.associateName || 'Sales Associate',
         exportedAt: new Date().toISOString(),
         profile: userProfile,
         settings,
@@ -3645,10 +4136,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `slumberland_backup_${settings.activeDate || getLocalTodayISO()}.json`;
+      a.download = `slumberland-backup-${getLocalTodayISO()}.json`;
       document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
+      a.remove();
       URL.revokeObjectURL(url);
       showToast('Downloaded full JSON backup.', 'success');
     }
@@ -3657,32 +4148,22 @@
       const file = e.target?.files?.[0];
       e.target.value = '';
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || '{}'));
-          if (!Array.isArray(parsed.orders) && !Array.isArray(parsed.pipeline) && !Array.isArray(parsed.tasks)) {
-            showToast('Invalid JSON backup file structure.', 'error');
-            return;
-          }
           if (Array.isArray(parsed.orders)) orders = parsed.orders;
           if (Array.isArray(parsed.pipeline)) pipeline = parsed.pipeline;
           if (Array.isArray(parsed.tasks)) tasks = parsed.tasks;
-          if (parsed.settings && typeof parsed.settings === 'object') {
-            settings = { ...getDefaultSettings(), ...parsed.settings };
-          }
-          if (parsed.profile && typeof parsed.profile === 'object') {
-            userProfile = { ...userProfile, ...parsed.profile };
-          }
-          saveToStorage();
+          if (parsed.settings) settings = { ...getDefaultSettings(), ...parsed.settings };
+          if (parsed.profile) userProfile = { ...userProfile, ...parsed.profile };
           applyProfileToUI();
           applySettingsToUI();
+          saveToStorage();
           renderAll();
           closeCloudSyncModal();
-          showToast('Restored workspace data from JSON backup!', 'success');
+          showToast('Restored workspace from JSON backup!', 'success');
         } catch (err) {
-          console.error('JSON restore error:', err);
           showToast('Could not parse JSON backup file.', 'error');
         }
       };
@@ -3690,498 +4171,28 @@
     }
 
     // =========================================================================
-    // FIREBASE CLOUD SYNC & AUTHENTICATION
-    // =========================================================================
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyClL0mgPeU6IzVA25GYqRrOSmcRY17lseM',
-      authDomain: 'slumbertrack-7fc28.firebaseapp.com',
-      projectId: 'slumbertrack-7fc28',
-      storageBucket: 'slumbertrack-7fc28.firebasestorage.app',
-      messagingSenderId: '488874725610',
-      appId: '1:488874725610:web:055766b35af06a44088793',
-      measurementId: 'G-B95TDB77JY'
-    };
-
-    let firebaseApp = null;
-    let firebaseAuth = null;
-    let firestoreDb = null;
-    let currentCloudUser = null;
-    let firestoreUnsubscribe = null;
-    let emailAuthMode = 'login';
-    let pendingCloudMigrationDoc = null;
-    let isApplyingRemoteSync = false;
-    let pendingNewAccountProfile = null;
-
-    function getActiveFirebaseConfig() {
-      try {
-        const customRaw = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG));
-        if (customRaw) {
-          const parsed = JSON.parse(customRaw);
-          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-        }
-      } catch (err) {
-        console.warn('Invalid custom Firebase config in storage:', err);
-      }
-      return DEFAULT_FIREBASE_CONFIG;
-    }
-
-    function setEmailAuthMode(mode) {
-      emailAuthMode = mode === 'register' ? 'register' : 'login';
-    }
-
-    function updateCloudHeaderStatus(state, label) {
-      const btn = document.getElementById('cloudSyncHeaderBtn');
-      const dot = document.getElementById('cloudSyncStatusDot');
-      const text = document.getElementById('cloudSyncStatusText');
-      if (text && label) text.textContent = label;
-      if (!btn || !dot) return;
-
-      btn.classList.remove(
-        'bg-amber-500/20', 'hover:bg-amber-500/30', 'border-amber-300/30', 'text-amber-200',
-        'bg-emerald-500/20', 'hover:bg-emerald-500/30', 'border-emerald-300/40', 'text-emerald-200',
-        'bg-rose-500/20', 'hover:bg-rose-500/30', 'border-rose-300/40', 'text-rose-200'
-      );
-      dot.classList.remove('bg-amber-400', 'bg-emerald-400', 'bg-rose-400');
-
-      if (state === 'synced') {
-        btn.classList.add('bg-emerald-500/20', 'hover:bg-emerald-500/30', 'border-emerald-300/40', 'text-emerald-200');
-        dot.classList.add('bg-emerald-400');
-      } else if (state === 'error') {
-        btn.classList.add('bg-rose-500/20', 'hover:bg-rose-500/30', 'border-rose-300/40', 'text-rose-200');
-        dot.classList.add('bg-rose-400');
-      } else {
-        btn.classList.add('bg-amber-500/20', 'hover:bg-amber-500/30', 'border-amber-300/30', 'text-amber-200');
-        dot.classList.add('bg-amber-400');
-      }
-    }
-
-    function refreshCloudModalUI() {
-      const titleEl = document.getElementById('cloudModalAccountTitle');
-      const subEl = document.getElementById('cloudModalAccountSub');
-      const signInPanel = document.getElementById('cloudSignInPanel');
-      const signedInActions = document.getElementById('cloudSignedInActions');
-      const badgeIcon = document.getElementById('cloudModalBadgeIcon');
-      const cfgTag = document.getElementById('firebaseConfigStatusTag');
-
-      if (cfgTag) {
-        const hasCustom = Boolean(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG)));
-        cfgTag.textContent = hasCustom ? 'Custom Project' : 'slumbertrack-7fc28';
-      }
-
-      if (currentCloudUser) {
-        const assocName = (userProfile.associateName || '').trim();
-        if (titleEl) {
-          titleEl.textContent = currentCloudUser.isAnonymous
-            ? `${assocName || 'Associate'} (Quick Browser Cloud Session)`
-            : `${assocName || 'Associate'} — ${currentCloudUser.email || 'Cloud Account'}`;
-        }
-        if (subEl) subEl.textContent = `Private profile & real-time Firestore sync active for ${getFormattedStoreBadge()}.`;
-        if (signInPanel) signInPanel.classList.add('hidden');
-        if (signedInActions) signedInActions.classList.remove('hidden');
-        if (badgeIcon) {
-          badgeIcon.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
-          badgeIcon.innerHTML = '<i class="fa-solid fa-cloud-check text-lg"></i>';
-        }
-      } else {
-        if (titleEl) titleEl.textContent = 'Local Browser Mode (Offline Cache)';
-        if (subEl) subEl.textContent = 'Sign in below to load your own private profile and sync live across devices.';
-        if (signInPanel) signInPanel.classList.remove('hidden');
-        if (signedInActions) signedInActions.classList.add('hidden');
-        if (badgeIcon) {
-          badgeIcon.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
-          badgeIcon.innerHTML = '<i class="fa-solid fa-hard-drive text-lg"></i>';
-        }
-      }
-    }
-
-    function initFirebaseSync() {
-      if (typeof firebase === 'undefined') {
-        updateCloudHeaderStatus('local', 'Local Mode');
-        refreshCloudModalUI();
-        return;
-      }
-
-      try {
-        const cfg = getActiveFirebaseConfig();
-        if (!firebase.apps.length) {
-          firebaseApp = firebase.initializeApp(cfg);
-        } else {
-          firebaseApp = firebase.app();
-        }
-        firebaseAuth = firebase.auth();
-        firestoreDb = firebase.firestore();
-
-        firebaseAuth.onAuthStateChanged(async user => {
-          currentCloudUser = user || null;
-          if (firestoreUnsubscribe) {
-            firestoreUnsubscribe();
-            firestoreUnsubscribe = null;
-          }
-
-          if (currentCloudUser) {
-            // Switch local storage namespace to this specific user's UID so every user gets their own isolated profile
-            loadFromStorage(currentCloudUser.uid, currentCloudUser);
-            if (pendingNewAccountProfile) {
-              userProfile = {
-                ...userProfile,
-                ...pendingNewAccountProfile,
-                email: currentCloudUser.email || '',
-                profileCompleted: true
-              };
-              pendingNewAccountProfile = null;
-              saveToStorage();
-            }
-            applyProfileToUI();
-            applySettingsToUI();
-            renderAll();
-
-            const shortName = (userProfile.associateName || '').split(' ')[0];
-            updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
-            refreshCloudModalUI();
-            await attachFirestoreUserListener(currentCloudUser.uid);
-          } else {
-            // Revert to isolated guest profile on sign-out so previous user's data is not leaked
-            loadFromStorage('guest', null);
-            applyProfileToUI();
-            applySettingsToUI();
-            renderAll();
-            updateCloudHeaderStatus('local', 'Local Mode — Sign in to Sync');
-            refreshCloudModalUI();
-          }
-        });
-      } catch (err) {
-        console.error('Firebase initialization error:', err);
-        updateCloudHeaderStatus('error', 'Cloud Config Issue');
-        refreshCloudModalUI();
-      }
-    }
-
-    function getUserTrackerDocRef(uid) {
-      return firestoreDb.collection('slumberland_trackers').doc(uid);
-    }
-
-    async function attachFirestoreUserListener(uid) {
-      if (!firestoreDb || !uid) return;
-      const docRef = getUserTrackerDocRef(uid);
-
-      try {
-        const snap = await docRef.get();
-        const hasLocalRecords = orders.length > 0 || pipeline.length > 0 || tasks.length > 0;
-        const guestOrders = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.ORDERS}_guest`) || '[]');
-        const guestPipeline = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.PIPELINE}_guest`) || '[]');
-        const guestTasks = JSON.parse(localStorage.getItem(`${BASE_STORAGE_KEYS.TASKS}_guest`) || '[]');
-        const hasGuestRecords = (guestOrders.length + guestPipeline.length + guestTasks.length) > 0;
-
-        if (!snap.exists) {
-          // Brand new user account in Firestore: seed with their own fresh profile
-          if (!userProfile.profileCompleted) {
-            userProfile = getDefaultProfile(currentCloudUser);
-          }
-          applyProfileToUI();
-          await pushStateToFirestore(false);
-          closeCloudSyncModal();
-          if (!userProfile.profileCompleted && !currentCloudUser.isAnonymous) {
-            openProfileModal(true);
-          } else {
-            showToast(`Welcome, ${userProfile.associateName}! Your personal tracker is ready.`, 'success');
-          }
-        } else {
-          const remoteData = snap.data() || {};
-          const remoteHasRecords = (remoteData.orders?.length || 0) > 0 ||
-            (remoteData.pipeline?.length || 0) > 0 ||
-            (remoteData.tasks?.length || 0) > 0;
-
-          if (hasLocalRecords && remoteHasRecords && JSON.stringify(orders) !== JSON.stringify(remoteData.orders || [])) {
-            pendingCloudMigrationDoc = remoteData;
-            const promptEl = document.getElementById('cloudMigrationPrompt');
-            const msgEl = document.getElementById('cloudMigrationMessage');
-            if (msgEl) {
-              msgEl.textContent = `This device cache has ${orders.length} orders & ${pipeline.length} leads, while your cloud profile has ${remoteData.orders?.length || 0} orders & ${remoteData.pipeline?.length || 0} leads. How would you like to sync?`;
-            }
-            if (promptEl) promptEl.classList.remove('hidden');
-          } else if (remoteHasRecords || remoteData.profile) {
-            applyRemoteTrackerData(remoteData);
-          } else if (hasLocalRecords) {
-            await pushStateToFirestore(true);
-          } else if (hasGuestRecords && !remoteHasRecords) {
-            // Offer to import un-signed-in guest data into this new user's profile
-            pendingCloudMigrationDoc = {
-              orders: guestOrders,
-              pipeline: guestPipeline,
-              tasks: guestTasks,
-              settings,
-              profile: userProfile
-            };
-            const promptEl = document.getElementById('cloudMigrationPrompt');
-            const msgEl = document.getElementById('cloudMigrationMessage');
-            if (msgEl) {
-              msgEl.textContent = `Your cloud profile is empty, and there are ${guestOrders.length} orders & ${guestPipeline.length} leads saved locally on this browser. Would you like to import them into your new profile or keep your profile clean?`;
-            }
-            if (promptEl) promptEl.classList.remove('hidden');
-          }
-        }
-
-        firestoreUnsubscribe = docRef.onSnapshot(docSnap => {
-          if (!docSnap.exists || pendingCloudMigrationDoc) return;
-          const data = docSnap.data() || {};
-          if (data.lastDeviceClientId && data.lastDeviceClientId === getDeviceClientId()) return;
-          applyRemoteTrackerData(data);
-        });
-      } catch (err) {
-        console.error('Firestore listener error:', err);
-        updateCloudHeaderStatus('error', 'Sync Error');
-      }
-    }
-
-    function getDeviceClientId() {
-      let id = sessionStorage.getItem('slumberland_s02_client_id');
-      if (!id) {
-        id = `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        sessionStorage.setItem('slumberland_s02_client_id', id);
-      }
-      return id;
-    }
-
-    function applyRemoteTrackerData(data) {
-      if (!data) return;
-      isApplyingRemoteSync = true;
-      try {
-        if (Array.isArray(data.orders)) orders = data.orders;
-        if (Array.isArray(data.pipeline)) pipeline = data.pipeline;
-        if (Array.isArray(data.tasks)) tasks = data.tasks;
-        if (data.settings && typeof data.settings === 'object') {
-          settings = { ...getDefaultSettings(), ...data.settings };
-        }
-        if (data.profile && typeof data.profile === 'object') {
-          userProfile = { ...getDefaultProfile(currentCloudUser), ...data.profile };
-        } else if (data.associate || data.store) {
-          userProfile = {
-            ...getDefaultProfile(currentCloudUser),
-            associateName: data.associate || getDefaultProfile(currentCloudUser).associateName,
-            profileCompleted: true
-          };
-        }
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), JSON.stringify(orders));
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), JSON.stringify(pipeline));
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), JSON.stringify(tasks));
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), JSON.stringify(settings));
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE), JSON.stringify(userProfile));
-        applyProfileToUI();
-        applySettingsToUI();
-        renderAll();
-        refreshCloudModalUI();
-        const shortName = (userProfile.associateName || '').split(' ')[0];
-        updateCloudHeaderStatus('synced', currentCloudUser?.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
-      } finally {
-        isApplyingRemoteSync = false;
-      }
-    }
-
-    async function pushStateToFirestore(notify = false) {
-      if (isApplyingRemoteSync || !firestoreDb || !currentCloudUser) return;
-      try {
-        const payload = {
-          uid: currentCloudUser.uid,
-          email: currentCloudUser.email || userProfile.email || '',
-          associate: userProfile.associateName || 'Sales Associate',
-          store: getFormattedStoreBadge(),
-          updatedAt: new Date().toISOString(),
-          lastDeviceClientId: getDeviceClientId(),
-          profile: userProfile,
-          settings,
-          orders,
-          pipeline,
-          tasks
-        };
-        await getUserTrackerDocRef(currentCloudUser.uid).set(payload, { merge: true });
-        const shortName = (userProfile.associateName || '').split(' ')[0];
-        updateCloudHeaderStatus('synced', currentCloudUser.isAnonymous ? 'Cloud Session Active' : `${shortName || 'Profile'} Synced`);
-        const lbl = document.getElementById('workspaceSyncLabel');
-        if (lbl) lbl.textContent = `Synced to cloud at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-        if (notify) showToast('Synced your personal profile & tracker to cloud.', 'success');
-      } catch (err) {
-        console.error('Firestore push error:', err);
-        updateCloudHeaderStatus('error', 'Sync Paused');
-        if (notify) showToast(`Cloud sync error: ${err.message}`, 'error');
-      }
-    }
-
-    function forcePushLocalToCloud() {
-      pendingCloudMigrationDoc = null;
-      const promptEl = document.getElementById('cloudMigrationPrompt');
-      if (promptEl) promptEl.classList.add('hidden');
-      pushStateToFirestore(true);
-    }
-
-    function resolveCloudMigration(mode) {
-      const remote = pendingCloudMigrationDoc;
-      pendingCloudMigrationDoc = null;
-      const promptEl = document.getElementById('cloudMigrationPrompt');
-      if (promptEl) promptEl.classList.add('hidden');
-
-      if (mode === 'USE_CLOUD' && remote) {
-        applyRemoteTrackerData(remote);
-        showToast('Loaded records from cloud account.', 'success');
-      } else if (mode === 'MERGE_BOTH' && remote) {
-        const mergeById = (localArr, remoteArr) => {
-          const map = new Map();
-          (Array.isArray(remoteArr) ? remoteArr : []).forEach(item => item?.id && map.set(item.id, item));
-          (Array.isArray(localArr) ? localArr : []).forEach(item => item?.id && map.set(item.id, item));
-          return Array.from(map.values());
-        };
-        orders = mergeById(orders, remote.orders);
-        pipeline = mergeById(pipeline, remote.pipeline);
-        tasks = mergeById(tasks, remote.tasks);
-        saveToStorage();
-        renderAll();
-        pushStateToFirestore(true);
-      } else {
-        pushStateToFirestore(true);
-      }
-    }
-
-    function openCloudSyncModal() {
-      const textarea = document.getElementById('customFirebaseConfigInput');
-      if (textarea) {
-        textarea.value = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG)) || '';
-      }
-      refreshCloudModalUI();
-      document.getElementById('cloudSyncModal').classList.remove('hidden');
-    }
-
-    function closeCloudSyncModal() {
-      document.getElementById('cloudSyncModal').classList.add('hidden');
-    }
-
-    async function signInWithGoogle() {
-      if (!firebaseAuth) return showToast('Firebase Auth is not initialized.', 'error');
-      try {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        await firebaseAuth.signInWithPopup(provider);
-        showToast('Signed in with Google — loading your personal profile!', 'success');
-      } catch (err) {
-        console.error('Google sign-in error:', err);
-        showToast(`Google sign-in failed: ${err.message}`, 'error');
-      }
-    }
-
-    async function signInAnonymouslyQuick() {
-      if (!firebaseAuth) return showToast('Firebase Auth is not initialized.', 'error');
-      try {
-        await firebaseAuth.signInAnonymously();
-        showToast('Started cloud session for this browser.', 'success');
-      } catch (err) {
-        console.error('Anonymous sign-in error:', err);
-        showToast(`Could not start cloud session: ${err.message}`, 'error');
-      }
-    }
-
-    async function handleEmailPasswordAuth(e) {
-      e.preventDefault();
-      if (!firebaseAuth) return showToast('Firebase Auth is not initialized.', 'error');
-      const email = document.getElementById('cloudAuthEmail')?.value.trim();
-      const password = document.getElementById('cloudAuthPassword')?.value || '';
-      const rawName = document.getElementById('cloudAuthDisplayName')?.value.trim() || '';
-      const rawStore = document.getElementById('cloudAuthStoreInfo')?.value.trim() || '';
-      if (!email || !password) return;
-
-      try {
-        if (emailAuthMode === 'register') {
-          let storeNum = '#02';
-          let storeLoc = 'Fridley, MN';
-          if (rawStore) {
-            const parts = rawStore.split(/[-–—]/);
-            if (parts.length >= 2) {
-              storeNum = parts[0].replace(/store/i, '').trim() || '#02';
-              storeLoc = parts.slice(1).join('-').trim() || 'Fridley, MN';
-            } else {
-              storeLoc = rawStore;
-            }
-          }
-          pendingNewAccountProfile = {
-            associateName: rawName || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-            storeNumber: storeNum,
-            storeLocation: storeLoc,
-            email,
-            profileCompleted: Boolean(rawName)
-          };
-          const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
-          if (rawName && cred.user && typeof cred.user.updateProfile === 'function') {
-            await cred.user.updateProfile({ displayName: rawName });
-          }
-          showToast('Created your new personal cloud account!', 'success');
-        } else {
-          await firebaseAuth.signInWithEmailAndPassword(email, password);
-          showToast('Signed in to your personal cloud profile!', 'success');
-        }
-      } catch (err) {
-        pendingNewAccountProfile = null;
-        console.error('Email auth error:', err);
-        showToast(err.message || 'Authentication failed.', 'error');
-      }
-    }
-
-    async function signOutCloud() {
-      if (!firebaseAuth) return;
-      try {
-        await firebaseAuth.signOut();
-        showToast('Signed out — switched back to local guest workspace.', 'info');
-      } catch (err) {
-        showToast(`Sign-out error: ${err.message}`, 'error');
-      }
-    }
-
-    function saveCustomFirebaseConfig() {
-      const raw = document.getElementById('customFirebaseConfigInput')?.value.trim() || '';
-      if (!raw) return clearCustomFirebaseConfig();
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.apiKey || !parsed.projectId) {
-          return showToast('Config JSON must include at least apiKey and projectId.', 'warning');
-        }
-        localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG), JSON.stringify(parsed, null, 2));
-        showToast('Saved custom Firebase configuration. Reloading...', 'success');
-        setTimeout(() => window.location.reload(), 500);
-      } catch (err) {
-        showToast('Invalid JSON in Firebase configuration.', 'error');
-      }
-    }
-
-    function clearCustomFirebaseConfig() {
-      localStorage.removeItem(getScopedStorageKey(BASE_STORAGE_KEYS.FIREBASE_CONFIG));
-      showToast('Reset to default Firebase project. Reloading...', 'info');
-      setTimeout(() => window.location.reload(), 500);
-    }
-
-    // =========================================================================
-    // APPLICATION STARTUP
-    // =========================================================================
-    // APPLICATION STARTUP & MASTER RENDER COORDINATOR
+    // MASTER RENDER & STARTUP INITIALIZATION
     // =========================================================================
     function renderAll() {
       updateDashboardMetrics();
-      renderQuickTasksBanner();
       renderOrdersTable();
       renderPipelineTable();
       renderCalendarTab();
+      renderQuickTasksBanner();
       renderTasksTab();
     }
 
-    function initApp() {
+    window.onload = function () {
       if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       }
-      loadFromStorage();
+      loadFromStorage('guest', null);
       applySettingsToUI();
       updateLiveClock();
       setInterval(updateLiveClock, 30000);
-      reparseInvoiceRawText();
       renderAll();
-      initFirebaseSync();
-    }
-
-    window.addEventListener('DOMContentLoaded', initApp);
+      initFirebaseCloudSync();
+    };
   </script>
 </body>
 </html>

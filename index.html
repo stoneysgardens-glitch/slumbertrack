@@ -507,6 +507,976 @@
       </div>
     </div>
 
+    <script>
+// ... existing code ...
+    function closeLeadModal() {
+      document.getElementById('leadModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // STORAGE STATE, NAMESPACING & INITIAL LOADER
+    // =========================================================================
+    const TRACKER_BASE_KEYS = {
+      ORDERS: 'slumberland_s02_orders_v1',
+      PIPELINE: 'slumberland_s02_pipeline_v1',
+      TASKS: 'slumberland_s02_tasks_v1',
+      SETTINGS: 'slumberland_s02_settings_v1',
+      PROFILE: 'slumberland_s02_profile_v1',
+      FIREBASE_CONFIG: 'slumberland_s02_firebase_cfg_v1'
+    };
+
+    let activeStorageNamespace = 'guest';
+
+    function getLocalTodayISO() {
+      const now = new Date();
+      const offsetMs = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+    }
+
+    function getScopedKey(baseKey) {
+      if (baseKey === TRACKER_BASE_KEYS.FIREBASE_CONFIG) return baseKey;
+      return `${baseKey}_${activeStorageNamespace}`;
+    }
+
+    function getDefaultProfile(user = null) {
+      const derivedName = user?.displayName?.trim()
+        || (user?.email ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '')
+        || 'Sales Associate';
+      return {
+        associateName: derivedName,
+        associateId: '',
+        storeNumber: '#02',
+        storeLocation: 'Fridley, MN',
+        email: user?.email || '',
+        profileCompleted: Boolean(user?.displayName)
+      };
+    }
+
+    function getDefaultSettings() {
+      return {
+        activeDate: getLocalTodayISO(),
+        monthlyGoal: 100000,
+        dailyGoal: 5000,
+        showGoalCards: true,
+        showQuickTasksBanner: true
+      };
+    }
+
+    let orders = [];
+    let pipeline = [];
+    let tasks = [];
+    let settings = getDefaultSettings();
+    let userProfile = getDefaultProfile();
+
+    function applySettingsToUI() {
+      const dateInput = document.getElementById('trackerDateInput');
+      if (dateInput) dateInput.value = settings.activeDate || getLocalTodayISO();
+
+      const mGoalInput = document.getElementById('monthlyGoalInput');
+      if (mGoalInput) mGoalInput.value = settings.monthlyGoal ?? 100000;
+
+      const dGoalInput = document.getElementById('dailyGoalInput');
+      if (dGoalInput) dGoalInput.value = settings.dailyGoal ?? 5000;
+
+      const showGoals = settings.showGoalCards !== false;
+      const goalSection = document.getElementById('goalDashboardSection');
+      const goalBtn = document.getElementById('toggleGoalCardsBtn');
+      const goalKnob = document.getElementById('toggleGoalCardsKnob');
+      if (goalSection) goalSection.classList.toggle('hidden', !showGoals);
+      if (goalBtn) {
+        goalBtn.setAttribute('aria-checked', String(showGoals));
+        goalBtn.classList.toggle('bg-[#1E3A5F]', showGoals);
+        goalBtn.classList.toggle('bg-slate-300', !showGoals);
+      }
+      if (goalKnob) {
+        goalKnob.classList.toggle('translate-x-5', showGoals);
+        goalKnob.classList.toggle('translate-x-0', !showGoals);
+      }
+
+      const banner = document.getElementById('upcomingTasksBanner');
+      if (banner) banner.classList.toggle('hidden', settings.showQuickTasksBanner === false);
+    }
+
+    function applyProfileToUI() {
+      const assocName = (userProfile.associateName || '').trim() || 'Sales Associate';
+      const num = (userProfile.storeNumber || '').trim();
+      const loc = (userProfile.storeLocation || '').trim();
+      const storeLabel = num && loc
+        ? `Store ${num.startsWith('#') ? num : '#' + num} – ${loc}`
+        : (num ? `Store ${num.startsWith('#') ? num : '#' + num}` : (loc || 'Slumberland Showroom'));
+
+      const headerAssoc = document.getElementById('headerAssociateName');
+      const headerStore = document.getElementById('headerStoreBadge');
+      const footerAssoc = document.getElementById('footerAssociateLabel');
+      const footerStore = document.getElementById('footerStoreLabel');
+
+      if (headerAssoc) headerAssoc.textContent = assocName;
+      if (headerStore) headerStore.textContent = storeLabel;
+      if (footerAssoc) footerAssoc.textContent = assocName;
+      if (footerStore) footerStore.textContent = storeLabel;
+      document.title = `Slumberland Sales & Pipeline Tracker — ${assocName} (${storeLabel})`;
+    }
+
+    function loadFromStorage(namespace = activeStorageNamespace, fallbackUser = null) {
+      activeStorageNamespace = namespace || 'guest';
+      try {
+        if (activeStorageNamespace === 'guest' && !localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.ORDERS))) {
+          ['ORDERS', 'PIPELINE', 'TASKS', 'SETTINGS'].forEach(k => {
+            const legacyVal = localStorage.getItem(TRACKER_BASE_KEYS[k]);
+            if (legacyVal) localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS[k]), legacyVal);
+          });
+        }
+
+        const savedOrders = JSON.parse(localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.ORDERS)) || 'null');
+        const savedPipeline = JSON.parse(localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.PIPELINE)) || 'null');
+        const savedTasks = JSON.parse(localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.TASKS)) || 'null');
+        const savedSettings = JSON.parse(localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.SETTINGS)) || 'null');
+        const savedProfile = JSON.parse(localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.PROFILE)) || 'null');
+
+        orders = Array.isArray(savedOrders) ? savedOrders : [];
+        pipeline = Array.isArray(savedPipeline) ? savedPipeline : [];
+        tasks = Array.isArray(savedTasks) ? savedTasks : [];
+        settings = savedSettings && typeof savedSettings === 'object'
+          ? { ...getDefaultSettings(), ...savedSettings }
+          : getDefaultSettings();
+        userProfile = savedProfile && typeof savedProfile === 'object'
+          ? { ...getDefaultProfile(fallbackUser), ...savedProfile }
+          : getDefaultProfile(fallbackUser);
+      } catch (err) {
+        console.error('Failed to load tracker storage:', err);
+        orders = [];
+        pipeline = [];
+        tasks = [];
+        settings = getDefaultSettings();
+        userProfile = getDefaultProfile(fallbackUser);
+      }
+
+      if (typeof selectedCalendarDate !== 'undefined') {
+        const active = settings.activeDate || getLocalTodayISO();
+        selectedCalendarDate = active;
+        const [y, m] = active.split('-').map(Number);
+        if (y && m) {
+          calendarViewYear = y;
+          calendarViewMonth = m - 1;
+        }
+      }
+
+      applyProfileToUI();
+    }
+
+    // =========================================================================
+    // QUICK UP RAPID FLOOR CAPTURE & NATURAL-LANGUAGE PARSER
+    // =========================================================================
+    function formatPhoneDigits(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length === 10) {
+        return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+      }
+      return String(raw || '').trim();
+    }
+
+    function parseQuickUpNote(rawText) {
+      let text = String(rawText || '').trim();
+      const isUpdate = /^(?:update|edit|add\s+number|add\s+phone)\b/i.test(text);
+
+      // Extract phone number
+      let phone = '';
+      const phoneMatch = text.match(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b|\b\d{10}\b/);
+      if (phoneMatch) {
+        phone = formatPhoneDigits(phoneMatch[0]);
+        text = text.replace(phoneMatch[0], ' ');
+      }
+
+      // Extract 5-digit MN/US zip code if explicitly labeled or standalone 55xxx
+      let address = '';
+      const zipMatch = text.match(/\bzip(?:\s*code)?[:\s#-]*(\d{5})\b/i) || text.match(/\b(5[0-6]\d{3})\b/);
+      if (zipMatch) {
+        address = `Zip Code ${zipMatch[1]}`;
+        text = text.replace(zipMatch[0], ' ');
+      }
+
+      // Extract dollar amount / budget
+      let budget = 0;
+      const moneyMatch = text.match(/\$\s*([\d,]+(?:\.\d{1,2})?)/);
+      if (moneyMatch) {
+        budget = parseFloat(moneyMatch[1].replace(/,/g, '')) || 0;
+      }
+
+      // Clean command prefixes
+      const cleaned = text
+        .replace(/^(?:new\s+(?:up|customer|walk-?in)|quick\s+up|update(?:\s+on)?|add\s+to\s+pipeline)\s*[:,.-]?\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      let name = '';
+      let interest = '';
+
+      // Split on "looking at / shopping / interested in / browsing"
+      const splitMatch = cleaned.match(/^(.*?)\b(?:is\s+|are\s+|was\s+|were\s+)?(?:looking\s+(?:at|for)|shopping(?:\s+for)?|interested\s+in|browsing|eyeing|considering)\b(.*)$/i);
+      if (splitMatch) {
+        name = splitMatch[1].replace(/^(?:name(?:\s+is)?|customer)\s*[:=-]?\s*/i, '').replace(/[,.-]+$/, '').trim();
+        interest = splitMatch[2].replace(/^[:\s,-]+/, '').trim();
+      } else {
+        const nameOnlyMatch = cleaned.match(/^(?:name(?:\s+is)?\s*[:=-]?\s*)?([A-Z][a-z]+(?:\s*(?:&|and|\/)\s*[A-Z][a-z]+|\s+[A-Z][a-z]+)?)/);
+        if (nameOnlyMatch && nameOnlyMatch[1].length <= 36) {
+          name = nameOnlyMatch[1].trim();
+          interest = cleaned.slice(nameOnlyMatch[0].length).replace(/^[,.\s-]+/, '').trim();
+        } else {
+          interest = cleaned;
+        }
+      }
+
+      if (name && /^(?:phone|number|zip|just\s+browsing)$/i.test(name)) {
+        name = '';
+      }
+
+      return {
+        isUpdate,
+        name: name || '',
+        phone,
+        address,
+        interest: interest || (cleaned ? cleaned : 'Showroom Browsing'),
+        budget,
+        rawNote: String(rawText || '').trim()
+      };
+    }
+
+    function handleInlineQuickUpSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('inlineQuickUpInput');
+      const raw = (input?.value || '').trim();
+      if (!raw) {
+        openQuickUpModal();
+        return;
+      }
+
+      const parsed = parseQuickUpNote(raw);
+      const todayISO = settings.activeDate || getLocalTodayISO();
+
+      // Match existing active lead if updating or if name matches an active prospect
+      let targetIdx = -1;
+      if (parsed.name) {
+        const needle = parsed.name.toLowerCase();
+        targetIdx = pipeline.findIndex(l =>
+          l.status !== 'Converted' && l.status !== 'Lost' &&
+          (l.name.toLowerCase().includes(needle) || needle.includes(l.name.toLowerCase()))
+        );
+      } else if (parsed.isUpdate) {
+        targetIdx = pipeline.findIndex(l => l.status !== 'Converted' && l.status !== 'Lost');
+      }
+
+      if (targetIdx !== -1) {
+        const existing = pipeline[targetIdx];
+        if (parsed.name && existing.name === 'Walk-In / Prospect') existing.name = parsed.name;
+        if (parsed.phone) existing.phone = parsed.phone;
+        if (parsed.address) existing.address = parsed.address;
+        if (parsed.interest && parsed.interest !== 'Showroom Browsing') {
+          existing.interest = existing.interest && existing.interest !== 'Showroom Browsing' && !existing.interest.toLowerCase().includes(parsed.interest.toLowerCase())
+            ? `${existing.interest}; ${parsed.interest}`
+            : parsed.interest;
+        }
+        if (parsed.budget > 0) existing.budget = parsed.budget;
+        existing.lastInteraction = todayISO;
+        existing.contacted = true;
+        existing.notes = existing.notes ? `${existing.notes} | ${parsed.rawNote}` : parsed.rawNote;
+
+        saveToStorage();
+        renderAll();
+        input.value = '';
+        showToast(`Updated Quick Up: ${existing.name}!`, 'success');
+        return;
+      }
+
+      const newLead = {
+        id: `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: parsed.name || 'Walk-In / Prospect',
+        phone: parsed.phone || 'N/A',
+        email: 'N/A',
+        address: parsed.address || 'N/A',
+        interest: parsed.interest || 'Showroom Browsing',
+        budget: parsed.budget || 0,
+        lastInteraction: todayISO,
+        status: 'Prospect',
+        notes: parsed.rawNote,
+        contacted: true
+      };
+
+      pipeline.unshift(newLead);
+      saveToStorage();
+      renderAll();
+      input.value = '';
+      showToast(`Logged Quick Up: ${newLead.name} (${newLead.interest})!`, 'success');
+    }
+
+    function openQuickUpModal(preselectLeadId = 'NEW') {
+      document.getElementById('quickUpForm')?.reset();
+      document.querySelectorAll('#quickUpCategoryChips button').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-[#1E3A5F]', 'bg-blue-100', 'text-[#1E3A5F]');
+      });
+
+      const select = document.getElementById('quickUpTargetSelect');
+      if (select) {
+        const activeLeads = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
+        select.innerHTML = `<option value="NEW">+ New Walk-In / Floor Up</option>` +
+          activeLeads.map(l => `<option value="${l.id}">Update Active Up: ${escapeHTML(l.name)} (${escapeHTML(l.interest || 'Browsing')})</option>`).join('');
+        select.value = preselectLeadId || 'NEW';
+        handleQuickUpTargetChange(select.value);
+      }
+
+      document.getElementById('quickUpModal').classList.remove('hidden');
+    }
+
+    function closeQuickUpModal() {
+      document.getElementById('quickUpModal').classList.add('hidden');
+    }
+
+    function handleQuickUpTargetChange(targetId) {
+      if (!targetId || targetId === 'NEW') {
+        document.getElementById('quickUpNameInput').value = '';
+        document.getElementById('quickUpPhoneInput').value = '';
+        document.getElementById('quickUpAddressInput').value = '';
+        document.getElementById('quickUpInterestInput').value = '';
+        document.getElementById('quickUpBudgetInput').value = '';
+        document.getElementById('quickUpStatusInput').value = 'Prospect';
+        document.getElementById('quickUpNotesInput').value = '';
+        document.getElementById('quickUpContactedCheckbox').checked = true;
+        return;
+      }
+      const existing = pipeline.find(l => l.id === targetId);
+      if (!existing) return;
+      document.getElementById('quickUpNameInput').value = existing.name === 'Walk-In / Prospect' ? '' : existing.name;
+      document.getElementById('quickUpPhoneInput').value = existing.phone && existing.phone !== 'N/A' ? existing.phone : '';
+      document.getElementById('quickUpAddressInput').value = existing.address && existing.address !== 'N/A' ? existing.address : '';
+      document.getElementById('quickUpInterestInput').value = existing.interest || '';
+      document.getElementById('quickUpBudgetInput').value = existing.budget ? Number(existing.budget).toFixed(2) : '';
+      document.getElementById('quickUpStatusInput').value = existing.status || 'Prospect';
+      document.getElementById('quickUpNotesInput').value = existing.notes || '';
+      document.getElementById('quickUpContactedCheckbox').checked = Boolean(existing.contacted);
+    }
+
+    function toggleQuickUpChip(btn, categoryLabel) {
+      btn.classList.toggle('ring-2');
+      btn.classList.toggle('ring-[#1E3A5F]');
+      btn.classList.toggle('bg-blue-100');
+      btn.classList.toggle('text-[#1E3A5F]');
+
+      const interestInput = document.getElementById('quickUpInterestInput');
+      if (!interestInput) return;
+      const current = interestInput.value.trim();
+      const parts = current ? current.split(',').map(s => s.trim()).filter(Boolean) : [];
+      const existingIdx = parts.findIndex(p => p.toLowerCase() === categoryLabel.toLowerCase());
+      if (existingIdx !== -1) {
+        parts.splice(existingIdx, 1);
+      } else {
+        parts.push(categoryLabel);
+      }
+      interestInput.value = parts.join(', ');
+    }
+
+    function persistQuickUpRecord() {
+      const targetId = document.getElementById('quickUpTargetSelect')?.value || 'NEW';
+      const rawName = document.getElementById('quickUpNameInput')?.value.trim();
+      const phone = formatPhoneDigits(document.getElementById('quickUpPhoneInput')?.value);
+      const rawAddr = document.getElementById('quickUpAddressInput')?.value.trim();
+      const address = /^\d{5}$/.test(rawAddr) ? `Zip Code ${rawAddr}` : cleanNA(rawAddr);
+      const interest = document.getElementById('quickUpInterestInput')?.value.trim() || 'Showroom Browsing';
+      const budget = parseFloat(document.getElementById('quickUpBudgetInput')?.value) || 0;
+      const status = document.getElementById('quickUpStatusInput')?.value || 'Prospect';
+      const notes = document.getElementById('quickUpNotesInput')?.value.trim() || '';
+      const contacted = Boolean(document.getElementById('quickUpContactedCheckbox')?.checked);
+      const todayISO = settings.activeDate || getLocalTodayISO();
+
+      if (targetId !== 'NEW') {
+        const idx = pipeline.findIndex(l => l.id === targetId);
+        if (idx !== -1) {
+          pipeline[idx] = {
+            ...pipeline[idx],
+            name: rawName || pipeline[idx].name || 'Walk-In / Prospect',
+            phone: phone ? phone : pipeline[idx].phone,
+            address: address !== 'N/A' ? address : pipeline[idx].address,
+            interest,
+            budget,
+            lastInteraction: todayISO,
+            status,
+            notes,
+            contacted
+          };
+          saveToStorage();
+          renderAll();
+          return pipeline[idx];
+        }
+      }
+
+      const created = {
+        id: `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: rawName || 'Walk-In / Prospect',
+        phone: phone || 'N/A',
+        email: 'N/A',
+        address,
+        interest,
+        budget,
+        lastInteraction: todayISO,
+        status,
+        notes,
+        contacted
+      };
+      pipeline.unshift(created);
+      saveToStorage();
+      renderAll();
+      return created;
+    }
+
+    function saveQuickUpForm(e) {
+      e.preventDefault();
+      const saved = persistQuickUpRecord();
+      closeQuickUpModal();
+      showToast(`Saved Quick Up for ${saved.name}!`, 'success');
+    }
+
+    function saveQuickUpAndBuildQuote() {
+      const saved = persistQuickUpRecord();
+      closeQuickUpModal();
+      openQuoteGeneratorFromLead(saved.id);
+    }
+
+    // =========================================================================
+    // ROW, CALENDAR, TASK & ORDER ACTION HANDLERS
+    // =========================================================================
+    function openOrderModal(orderId = null) {
+      const modal = document.getElementById('orderModal');
+      const form = document.getElementById('orderForm');
+      if (!modal || !form) return;
+
+      form.reset();
+      const idEl = document.getElementById('orderEditId');
+      const titleEl = document.getElementById('orderModalTitle');
+      const activeDate = settings.activeDate || getLocalTodayISO();
+
+      if (orderId) {
+        const existing = orders.find(o => o.id === orderId);
+        if (existing) {
+          if (idEl) idEl.value = existing.id;
+          if (titleEl) titleEl.textContent = `Edit Sales Order — ${existing.orderNumber || existing.customerName || ''}`;
+          if (document.getElementById('orderNumberInput')) document.getElementById('orderNumberInput').value = existing.orderNumber || '';
+          if (document.getElementById('orderCustomerInput')) document.getElementById('orderCustomerInput').value = existing.customerName || '';
+          if (document.getElementById('orderDateInput')) document.getElementById('orderDateInput').value = existing.orderDate || activeDate;
+          if (document.getElementById('orderItemsInput')) document.getElementById('orderItemsInput').value = existing.items || '';
+          if (document.getElementById('orderSubtotalInput')) document.getElementById('orderSubtotalInput').value = Number(existing.subtotal || 0).toFixed(2);
+          if (document.getElementById('orderDeliveryFeeInput')) document.getElementById('orderDeliveryFeeInput').value = Number(existing.deliveryFee || 0).toFixed(2);
+          if (document.getElementById('orderProtectionInput')) document.getElementById('orderProtectionInput').value = Number(existing.protectionPlan || 0).toFixed(2);
+          if (document.getElementById('orderTaxInput')) document.getElementById('orderTaxInput').value = Number(existing.tax || 0).toFixed(2);
+          if (document.getElementById('orderGrandTotalInput')) document.getElementById('orderGrandTotalInput').value = getOrderGrandTotal(existing).toFixed(2);
+          if (document.getElementById('orderDeliveryDateInput')) document.getElementById('orderDeliveryDateInput').value = existing.deliveryDate || '';
+          if (document.getElementById('orderDeliveryMethodInput')) document.getElementById('orderDeliveryMethodInput').value = existing.deliveryMethod || 'Full-Service Delivery';
+          if (document.getElementById('orderDeliveryStatusInput')) document.getElementById('orderDeliveryStatusInput').value = existing.deliveryStatus || 'Pending';
+          if (document.getElementById('orderPaidCheckbox')) document.getElementById('orderPaidCheckbox').checked = Boolean(existing.paid);
+          if (document.getElementById('orderSplitCheckbox')) document.getElementById('orderSplitCheckbox').checked = Boolean(existing.isSplit);
+          if (document.getElementById('orderNotesInput')) document.getElementById('orderNotesInput').value = existing.notes || '';
+          modal.classList.remove('hidden');
+          return;
+        }
+      }
+
+      if (idEl) idEl.value = '';
+      if (titleEl) titleEl.textContent = 'Add Completed Sales Order';
+      if (document.getElementById('orderDateInput')) document.getElementById('orderDateInput').value = activeDate;
+      modal.classList.remove('hidden');
+    }
+
+    function deleteOrderRecord(orderId) {
+      const idx = orders.findIndex(o => o.id === orderId);
+      if (idx === -1) return;
+      const removed = orders[idx];
+      orders.splice(idx, 1);
+      saveToStorage();
+      renderAll();
+      showToast(`Deleted order ${removed.orderNumber || removed.customerName || ''}.`, 'info');
+    }
+
+    function toggleLeadContacted(leadId) {
+      const lead = pipeline.find(l => l.id === leadId);
+      if (!lead) return;
+      lead.contacted = !lead.contacted;
+      lead.lastInteraction = settings.activeDate || getLocalTodayISO();
+      saveToStorage();
+      renderAll();
+      showToast(`${lead.name}: marked ${lead.contacted ? 'Contacted (✓)' : 'Uncontacted'}.`, 'info');
+    }
+
+    function deleteLeadRecord(leadId) {
+      const idx = pipeline.findIndex(l => l.id === leadId);
+      if (idx === -1) return;
+      const removed = pipeline[idx];
+      pipeline.splice(idx, 1);
+      saveToStorage();
+      renderAll();
+      showToast(`Removed ${removed.name || 'lead'} from pipeline.`, 'info');
+    }
+
+    function selectCalendarDate(isoDate) {
+      if (typeof selectedCalendarDate !== 'undefined') {
+        selectedCalendarDate = isoDate;
+      }
+      renderCalendarTab();
+    }
+
+    function assignDeliveryToSelectedDay(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const targetDay = (typeof selectedCalendarDate === 'string' && selectedCalendarDate)
+        ? selectedCalendarDate
+        : (settings.activeDate || getLocalTodayISO());
+      order.deliveryDate = targetDay;
+      if (!order.deliveryStatus || order.deliveryStatus === 'Pending') {
+        order.deliveryStatus = 'Scheduled';
+      }
+      saveToStorage();
+      renderAll();
+      showToast(`Scheduled delivery for ${order.customerName} on ${targetDay}.`, 'success');
+    }
+
+    function toggleTaskCompleted(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.completed = !task.completed;
+      saveToStorage();
+      renderAll();
+    }
+
+    function deleteTaskRecord(taskId) {
+      const idx = tasks.findIndex(t => t.id === taskId);
+      if (idx === -1) return;
+      tasks.splice(idx, 1);
+      saveToStorage();
+      renderAll();
+      showToast('Task removed.', 'info');
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function cleanNA(val) {
+      const s = String(val ?? '').trim();
+      return s || 'N/A';
+    }
+
+    function formatCurrency(amount) {
+      const num = Number(amount) || 0;
+      return num.toLocaleString('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const palette = {
+        success: 'bg-emerald-700 border-emerald-500 text-white',
+        warning: 'bg-amber-600 border-amber-400 text-white',
+        error: 'bg-rose-700 border-rose-500 text-white',
+        info: 'bg-[#1E3A5F] border-blue-400/40 text-white'
+      };
+      const iconMap = {
+        success: 'fa-circle-check',
+        warning: 'fa-triangle-exclamation',
+        error: 'fa-circle-xmark',
+        info: 'fa-circle-info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold animate-fade ${palette[type] || palette.info}`;
+      toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info}"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 250ms ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function getOrderGoalCredit(order) {
+      const subtotal = Number(order.subtotal) || 0;
+      return order.isSplit ? subtotal * 0.5 : subtotal;
+    }
+
+    function getOrderGrandTotal(order) {
+      const subtotal = Number(order.subtotal) || 0;
+      const delivery = Number(order.deliveryFee) || 0;
+      const protection = Number(order.protectionPlan) || 0;
+      const tax = Number(order.tax) || 0;
+      return Number((subtotal + delivery + protection + tax).toFixed(2));
+    }
+
+    function renderGoalsAndKPIs() {
+      const activeDate = settings.activeDate || getLocalTodayISO();
+      const monthPrefix = activeDate.slice(0, 7);
+      const monthlyGoal = Number(settings.monthlyGoal) || 100000;
+      const dailyGoal = Number(settings.dailyGoal) || 5000;
+
+      const monthOrders = orders.filter(o => (o.orderDate || '').startsWith(monthPrefix));
+      const dayOrders = orders.filter(o => o.orderDate === activeDate);
+
+      const mtdSales = monthOrders.reduce((sum, o) => sum + getOrderGoalCredit(o), 0);
+      const dailySales = dayOrders.reduce((sum, o) => sum + getOrderGoalCredit(o), 0);
+
+      const mtdPct = Math.min(100, Math.round((mtdSales / Math.max(1, monthlyGoal)) * 100));
+      const dailyPct = Math.min(100, Math.round((dailySales / Math.max(1, dailyGoal)) * 100));
+
+      const mtdSalesEl = document.getElementById('mtdSalesAmount');
+      const mtdGoalEl = document.getElementById('mtdGoalDisplay');
+      const mtdPctEl = document.getElementById('mtdPctLabel');
+      const mtdBarEl = document.getElementById('mtdProgressBar');
+      const mtdRemEl = document.getElementById('mtdRemainingText');
+      const mtdCountEl = document.getElementById('mtdOrderCount');
+
+      if (mtdSalesEl) mtdSalesEl.textContent = formatCurrency(mtdSales);
+      if (mtdGoalEl) mtdGoalEl.textContent = formatCurrency(monthlyGoal);
+      if (mtdPctEl) mtdPctEl.textContent = `${mtdPct}%`;
+      if (mtdBarEl) mtdBarEl.style.width = `${mtdPct}%`;
+      if (mtdRemEl) {
+        const rem = monthlyGoal - mtdSales;
+        mtdRemEl.textContent = rem > 0 ? `${formatCurrency(rem)} to goal` : `Goal exceeded by ${formatCurrency(Math.abs(rem))}!`;
+      }
+      if (mtdCountEl) mtdCountEl.textContent = `${monthOrders.length} orders`;
+
+      const dailySalesEl = document.getElementById('dailySalesAmount');
+      const dailyGoalEl = document.getElementById('dailyGoalDisplay');
+      const dailyPctEl = document.getElementById('dailyPctLabel');
+      const dailyBarEl = document.getElementById('dailyProgressBar');
+      const dailyRemEl = document.getElementById('dailyRemainingText');
+      const dailyCountEl = document.getElementById('dailyOrderCount');
+
+      if (dailySalesEl) dailySalesEl.textContent = formatCurrency(dailySales);
+      if (dailyGoalEl) dailyGoalEl.textContent = formatCurrency(dailyGoal);
+      if (dailyPctEl) dailyPctEl.textContent = `${dailyPct}%`;
+      if (dailyBarEl) dailyBarEl.style.width = `${dailyPct}%`;
+      if (dailyRemEl) {
+        const rem = dailyGoal - dailySales;
+        dailyRemEl.textContent = rem > 0 ? `${formatCurrency(rem)} to daily goal` : `Daily goal exceeded by ${formatCurrency(Math.abs(rem))}!`;
+      }
+      if (dailyCountEl) dailyCountEl.textContent = `${dayOrders.length} orders`;
+
+      const totalOrdersKpi = document.getElementById('kpiTotalOrders');
+      const totalSubKpi = document.getElementById('kpiTotalOrdersSub');
+      if (totalOrdersKpi) totalOrdersKpi.textContent = String(orders.length);
+      if (totalSubKpi) totalSubKpi.textContent = `${monthOrders.length} in selected month`;
+
+      const openDeliv = orders.filter(o => o.deliveryStatus !== 'Delivered' && o.deliveryStatus !== 'Completed');
+      const openDelivKpi = document.getElementById('kpiOpenDeliveries');
+      const openDelivSub = document.getElementById('kpiOpenDeliveriesSub');
+      if (openDelivKpi) openDelivKpi.textContent = String(openDeliv.length);
+      if (openDelivSub) openDelivSub.textContent = `${openDeliv.filter(o => o.deliveryDate).length} scheduled on calendar`;
+
+      const activeLeads = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
+      const pipeValue = activeLeads.reduce((sum, l) => sum + (Number(l.budget) || 0), 0);
+      const pipeKpi = document.getElementById('kpiPipelineLeads');
+      const pipeSub = document.getElementById('kpiPipelineSub');
+      if (pipeKpi) pipeKpi.textContent = String(activeLeads.length);
+      if (pipeSub) pipeSub.textContent = `${formatCurrency(pipeValue)} est. value`;
+
+      const openTasks = tasks.filter(t => !t.completed);
+      const tasksKpi = document.getElementById('kpiOpenTasks');
+      const tasksSub = document.getElementById('kpiOpenTasksSub');
+      if (tasksKpi) tasksKpi.textContent = String(openTasks.length);
+      if (tasksSub) tasksSub.textContent = `${tasks.filter(t => t.completed).length} completed`;
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById('ordersTableBody');
+      if (!tbody) return;
+
+      const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('orderStatusFilter')?.value || 'ALL';
+      const paidFilter = document.getElementById('orderPaidFilter')?.value || 'ALL';
+      const sortBy = document.getElementById('orderSortSelect')?.value || 'date-desc';
+
+      const filtered = orders.filter(o => {
+        if (statusFilter !== 'ALL' && o.deliveryStatus !== statusFilter) return false;
+        if (paidFilter === 'PAID' && !o.paid) return false;
+        if (paidFilter === 'UNPAID' && o.paid) return false;
+        if (search) {
+          const hay = `${o.orderNumber || ''} ${o.customerName || ''} ${o.items || ''} ${o.notes || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'date-asc') return (a.orderDate || '').localeCompare(b.orderDate || '');
+        if (sortBy === 'date-desc') return (b.orderDate || '').localeCompare(a.orderDate || '');
+        if (sortBy === 'amount-desc') return getOrderGoalCredit(b) - getOrderGoalCredit(a);
+        if (sortBy === 'amount-asc') return getOrderGoalCredit(a) - getOrderGoalCredit(b);
+        return (a.customerName || '').localeCompare(b.customerName || '');
+      });
+
+      const countEl = document.getElementById('ordersFilteredCount');
+      if (countEl) countEl.textContent = `${filtered.length} order${filtered.length === 1 ? '' : 's'} shown`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-10 text-center text-sm text-slate-500">No sales orders match your current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(o => {
+        const credit = getOrderGoalCredit(o);
+        const grand = getOrderGrandTotal(o);
+        const paidBadge = o.paid
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✓ Paid</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">— Balance</span>`;
+
+        const splitBadge = o.isSplit
+          ? `<span class="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-100 text-indigo-800">50/50</span>`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="px-4 py-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHTML(o.orderDate || '—')}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs font-mono font-bold text-[#1E3A5F]">${escapeHTML(o.orderNumber || '—')}</td>
+            <td class="px-4 py-3 text-xs font-bold text-slate-900">${escapeHTML(o.customerName || '—')}</td>
+            <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">${escapeHTML(o.items || '—')}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs font-semibold text-slate-700">${formatCurrency(o.subtotal || 0)}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs font-extrabold text-emerald-700">${formatCurrency(credit)}${splitBadge}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs font-bold text-slate-900">${formatCurrency(grand)}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-center">${paidBadge}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs">
+              <button type="button" onclick="openOrderModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-[#1E3A5F] font-semibold transition cursor-pointer mr-1">Edit</button>
+              <button type="button" onclick="deleteOrderRecord('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPipelineTable() {
+      const tbody = document.getElementById('pipelineTableBody');
+      if (!tbody) return;
+
+      const search = (document.getElementById('pipelineSearchInput')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('pipelineStatusFilter')?.value || 'ALL';
+      const contactedFilter = document.getElementById('pipelineContactedFilter')?.value || 'ALL';
+      const sortBy = document.getElementById('pipelineSortSelect')?.value || 'date-desc';
+
+      const filtered = pipeline.filter(l => {
+        if (statusFilter !== 'ALL' && l.status !== statusFilter) return false;
+        if (contactedFilter === 'CONTACTED' && !l.contacted) return false;
+        if (contactedFilter === 'UNCONTACTED' && l.contacted) return false;
+        if (search) {
+          const hay = `${l.name || ''} ${l.phone || ''} ${l.email || ''} ${l.address || ''} ${l.interest || ''} ${l.notes || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'date-asc') return (a.lastInteraction || '').localeCompare(b.lastInteraction || '');
+        if (sortBy === 'date-desc') return (b.lastInteraction || '').localeCompare(a.lastInteraction || '');
+        if (sortBy === 'budget-desc') return (Number(b.budget) || 0) - (Number(a.budget) || 0);
+        if (sortBy === 'budget-asc') return (Number(a.budget) || 0) - (Number(b.budget) || 0);
+        return (a.name || '').localeCompare(b.name || '');
+      });
+
+      const countEl = document.getElementById('pipelineFilteredCount');
+      if (countEl) countEl.textContent = `${filtered.length} lead${filtered.length === 1 ? '' : 's'} shown`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-10 text-center text-sm text-slate-500">No pipeline leads found. Use Quick Up or Add Pipeline Lead to get started.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => {
+        const contactBtn = l.contacted
+          ? `<button type="button" onclick="toggleLeadContacted('${l.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 cursor-pointer">✓ Yes</button>`
+          : `<button type="button" onclick="toggleLeadContacted('${l.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-800 cursor-pointer">— No</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="px-4 py-3 text-xs">
+              <div class="font-bold text-slate-900">${escapeHTML(l.name || 'Walk-In / Prospect')}</div>
+              <div class="text-slate-500">${escapeHTML(l.phone || 'N/A')}</div>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(l.address || 'N/A')}</td>
+            <td class="px-4 py-3 text-xs text-slate-700 max-w-xs">
+              <div class="font-semibold text-slate-800">${escapeHTML(l.interest || '—')}</div>
+              ${l.notes ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHTML(l.notes)}</div>` : ''}
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs font-bold text-[#1E3A5F]">${formatCurrency(l.budget || 0)}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">${escapeHTML(l.lastInteraction || '—')}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs"><span class="px-2.5 py-0.5 rounded-full font-bold bg-blue-50 text-[#1E3A5F] border border-blue-200">${escapeHTML(l.status || 'Prospect')}</span></td>
+            <td class="px-4 py-3 whitespace-nowrap text-center">${contactBtn}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-right text-xs">
+              <button type="button" onclick="openQuickUpModal('${l.id}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold transition cursor-pointer mr-1" title="Quick update">⚡</button>
+              <button type="button" onclick="openLeadModal('${l.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-[#1E3A5F] font-semibold transition cursor-pointer mr-1">Edit</button>
+              <button type="button" onclick="deleteLeadRecord('${l.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCalendarTab() {
+      const grid = document.getElementById('calendarDaysGrid');
+      const labelEl = document.getElementById('calendarMonthLabel');
+      const dayTitleEl = document.getElementById('selectedDayTitle');
+      const dayListEl = document.getElementById('selectedDayDeliveriesList');
+      const unschedEl = document.getElementById('unscheduledDeliveriesList');
+      if (!grid) return;
+
+      const year = typeof calendarViewYear === 'number' ? calendarViewYear : new Date().getFullYear();
+      const month = typeof calendarViewMonth === 'number' ? calendarViewMonth : new Date().getMonth();
+      const activeDay = typeof selectedCalendarDate === 'string' && selectedCalendarDate
+        ? selectedCalendarDate
+        : (settings.activeDate || getLocalTodayISO());
+
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      if (labelEl) labelEl.textContent = `${monthNames[month]} ${year}`;
+      if (dayTitleEl) dayTitleEl.textContent = `Deliveries on ${activeDay}`;
+
+      const firstWeekday = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const cells = [];
+
+      for (let i = 0; i < firstWeekday; i++) {
+        cells.push(`<div class="h-16 rounded-xl bg-slate-50/60 border border-slate-100"></div>`);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayItems = orders.filter(o => o.deliveryDate === iso);
+        const isSelected = iso === activeDay;
+        cells.push(`
+          <button type="button" onclick="selectCalendarDate('${iso}')" class="h-16 p-1.5 rounded-xl border text-left flex flex-col justify-between transition cursor-pointer ${isSelected ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]' : 'bg-white hover:bg-blue-50/60 text-slate-800 border-slate-200'}">
+            <span class="text-xs font-bold">${d}</span>
+            ${dayItems.length ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md self-start ${isSelected ? 'bg-emerald-400 text-slate-950' : 'bg-emerald-100 text-emerald-800'}">${dayItems.length} deliv</span>` : `<span class="text-[10px] opacity-40">—</span>`}
+          </button>
+        `);
+      }
+
+      grid.innerHTML = cells.join('');
+
+      const dayDeliveries = orders.filter(o => o.deliveryDate === activeDay);
+      if (dayListEl) {
+        dayListEl.innerHTML = dayDeliveries.length
+          ? dayDeliveries.map(o => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-slate-900">${escapeHTML(o.customerName || 'Customer')} <span class="font-mono text-slate-500">(${escapeHTML(o.orderNumber || '')})</span></div>
+                  <div class="text-xs text-slate-600">${escapeHTML(o.items || '—')}</div>
+                </div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-[#1E3A5F]">${escapeHTML(o.deliveryStatus || 'Scheduled')}</span>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-500">No deliveries scheduled for ${escapeHTML(activeDay)}.</p>`;
+      }
+
+      const unscheduled = orders.filter(o => !o.deliveryDate && o.deliveryStatus !== 'Delivered' && o.deliveryStatus !== 'Completed');
+      if (unschedEl) {
+        unscheduledEl.innerHTML = unscheduled.length
+          ? unscheduled.map(o => `
+              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-slate-900">${escapeHTML(o.customerName || 'Customer')}</div>
+                  <div class="text-xs text-slate-600">${escapeHTML(o.items || '—')}</div>
+                </div>
+                <button type="button" onclick="assignDeliveryToSelectedDay('${o.id}')" class="px-2.5 py-1 rounded-lg bg-[#1E3A5F] hover:bg-[#2B547E] text-white text-xs font-semibold cursor-pointer">Schedule ${escapeHTML(activeDay.slice(5))}</button>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-500">All open orders have a delivery date assigned.</p>`;
+      }
+    }
+
+    function renderTasksTab() {
+      const listEl = document.getElementById('tasksListContainer');
+      const countEl = document.getElementById('tasksOpenCountBadge');
+      const openCount = tasks.filter(t => !t.completed).length;
+      if (countEl) countEl.textContent = `${openCount} open task${openCount === 1 ? '' : 's'}`;
+      if (!listEl) return;
+
+      if (!tasks.length) {
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-300">No floor reminders or follow-up tasks yet.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = tasks.map(t => `
+        <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3 ${t.completed ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-slate-200'}">
+          <label class="flex items-start gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskCompleted('${t.id}')" class="mt-1 w-4 h-4 rounded text-[#1E3A5F] cursor-pointer" />
+            <div>
+              <div class="text-xs sm:text-sm font-bold ${t.completed ? 'line-through text-slate-500' : 'text-slate-900'}">${escapeHTML(t.title || 'Untitled Task')}</div>
+              <div class="text-xs text-slate-500">Due: ${escapeHTML(t.dueDate || 'Anytime')} ${t.customerName ? `• ${escapeHTML(t.customerName)}` : ''}</div>
+            </div>
+          </label>
+          <button type="button" onclick="deleteTaskRecord('${t.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    function renderQuickTasksBanner() {
+      const container = document.getElementById('quickTasksBannerList');
+      if (!container) return;
+      const openTasks = tasks.filter(t => !t.completed).slice(0, 4);
+      if (!openTasks.length) {
+        container.innerHTML = `<span class="text-xs text-amber-900/70 italic">No urgent open reminders right now.</span>`;
+        return;
+      }
+      container.innerHTML = openTasks.map(t => `
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-xs font-semibold text-slate-800 shadow-2xs">
+          <input type="checkbox" onchange="toggleTaskCompleted('${t.id}')" class="w-3.5 h-3.5 rounded text-[#1E3A5F] cursor-pointer" />
+          <span>${escapeHTML(t.title)}</span>
+          ${t.dueDate ? `<span class="text-[11px] text-amber-800 font-bold">(${escapeHTML(t.dueDate)})</span>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderGoalsAndKPIs();
+      renderOrdersTable();
+      renderPipelineTable();
+      renderCalendarTab();
+      renderTasksTab();
+      renderQuickTasksBanner();
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS.ORDERS), JSON.stringify(orders));
+        localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS.PIPELINE), JSON.stringify(pipeline));
+        localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS.TASKS), JSON.stringify(tasks));
+        localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS.SETTINGS), JSON.stringify(settings));
+        localStorage.setItem(getScopedKey(TRACKER_BASE_KEYS.PROFILE), JSON.stringify(userProfile));
+      } catch (err) {
+        console.error('Failed to save tracker storage:', err);
+      }
+    }
+
+    function initFirebaseCloudSync() {
+      try {
+        const rawCfg = localStorage.getItem(getScopedKey(TRACKER_BASE_KEYS.FIREBASE_CONFIG));
+        if (!rawCfg) return;
+        JSON.parse(rawCfg);
+      } catch (err) {
+        console.warn('Cloud sync configuration check skipped:', err);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage('guest', null);
+      applySettingsToUI();
+      renderAll();
+      initFirebaseCloudSync();
+    });
+  </script>
+
     <!-- Collapsible Goal & KPI Dashboard Section -->
     <section id="goalDashboardSection" class="space-y-4 transition-all duration-300">
       <!-- Primary Goal Trackers: Monthly & Daily -->

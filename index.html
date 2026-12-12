@@ -79,6 +79,12 @@
 
     /* Dedicated Print Styles: Hide main UI and render only the formatted Print Summary Sheet or Quote Document */
     @media print {
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: white !important;
+      }
       body * {
         visibility: hidden !important;
       }
@@ -91,17 +97,34 @@
         inset: auto !important;
         background: white !important;
         padding: 0 !important;
+        margin: 0 !important;
         display: block !important;
+        height: auto !important;
+        max-height: none !important;
         overflow: visible !important;
+      }
+      body.printing-quote #quoteBuilderModal > div,
+      body.printing-quote #quoteBuilderModal > div > div,
+      body.printing-quote #quotePreviewPane {
+        position: static !important;
+        display: block !important;
+        height: auto !important;
+        max-height: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: white !important;
       }
       body.printing-quote #quoteModalChrome,
       body.printing-quote #quoteEditorSidebar {
         display: none !important;
       }
       body.printing-quote #quotePrintDocument {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
@@ -109,6 +132,18 @@
         box-shadow: none !important;
         border: none !important;
         color: #0f172a !important;
+      }
+      body.printing-quote .quote-print-page {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 8px !important;
+        margin: 0 0 16px 0 !important;
+        padding: 20px 24px !important;
+        break-inside: avoid;
+      }
+      body.printing-quote .quote-page-break {
+        page-break-before: always !important;
+        break-before: page !important;
       }
       body:not(.printing-quote) #printReportArea,
       body:not(.printing-quote) #printReportArea * {
@@ -120,16 +155,27 @@
         background: white !important;
         padding: 0 !important;
         display: block !important;
+        height: auto !important;
+        max-height: none !important;
         overflow: visible !important;
+      }
+      body:not(.printing-quote) #printModal > div,
+      body:not(.printing-quote) #printModal > div > div {
+        position: static !important;
+        display: block !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: white !important;
       }
       body:not(.printing-quote) #printModalChrome,
       body:not(.printing-quote) #printModalSidebar {
         display: none !important;
       }
       body:not(.printing-quote) #printReportArea {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
@@ -1836,15 +1882,15 @@
                 <label class="block text-[11px] font-bold text-slate-700 mb-0.5">Page 2 Overview Summary</label>
                 <textarea id="quoteSpecsIntroInput" rows="2" oninput="renderQuotePreview()" placeholder="Brief overview of the featured furniture piece(s), comfort, and styling..." class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:border-[#1E3A5F] focus:outline-none"></textarea>
               </div>
-          <!-- Sales Associate Notes -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
-            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">4. Sales Associate Notes</label>
-            <textarea id="quoteNotesInput" rows="3" oninput="renderQuotePreview()" placeholder="Stock status, promotional financing (e.g. 0% APR), fabric/color details..." class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:border-[#1E3A5F] focus:outline-none"></textarea>
+              <div id="quoteSpecsEditorList" class="space-y-1.5">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
           </div>
         </aside>
 
         <!-- Right Live Single-Page Quote Preview -->
-        <div class="flex-1 overflow-y-auto bg-slate-200/80 p-3 sm:p-6">
+        <div id="quotePreviewPane" class="flex-1 overflow-y-auto bg-slate-200/80 p-3 sm:p-6">
           <div id="quotePrintDocument" class="max-w-4xl mx-auto space-y-6">
             <!-- Populated via JS -->
           </div>
@@ -1855,7 +1901,7 @@
 
   <script>
     // =========================================================================
-    // STORAGE KEYS, PER-USER NAMESPACING & PROFILE STATE
+    // CORE STATE, STORAGE & UTILITIES
     // =========================================================================
     const BASE_STORAGE_KEYS = {
       ORDERS: 'slumberland_s02_orders_v1',
@@ -1866,31 +1912,32 @@
       FIREBASE_CONFIG: 'slumberland_s02_firebase_cfg_v1'
     };
 
-    let activeStorageNamespace = 'guest';
+    let activeStorageScope = 'guest';
+    let orders = [];
+    let pipeline = [];
+    let tasks = [];
+    let settings = {};
+    let userProfile = {};
 
-    function getScopedStorageKey(baseKey) {
-      if (baseKey === BASE_STORAGE_KEYS.FIREBASE_CONFIG) return baseKey;
-      return `${baseKey}_${activeStorageNamespace}`;
-    }
+    let orderPeriodFilter = 'ALL';
+    let orderSortField = 'orderDate';
+    let orderSortDir = 'desc';
+
+    let pipelinePeriodFilter = 'ALL';
+    let pipelineSortField = 'lastInteraction';
+    let pipelineSortDir = 'desc';
+
+    let calendarViewYear = 2026;
+    let calendarViewMonth = 11; // 0-indexed (11 = Dec)
+    let selectedCalendarDate = '';
+    let taskFilterMode = 'ALL';
 
     function getLocalTodayISO() {
-      const now = new Date();
-      const offsetMs = now.getTimezoneOffset() * 60000;
-      return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
-    }
-
-    function getDefaultProfile(user = null) {
-      const displayName = user?.displayName?.trim()
-        || (user?.email ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '')
-        || 'Sales Associate';
-      return {
-        associateName: displayName,
-        associateId: '',
-        storeNumber: '#02',
-        storeLocation: 'Fridley, MN',
-        email: user?.email || '',
-        profileCompleted: Boolean(user?.displayName)
-      };
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     function getDefaultSettings() {
@@ -1903,96 +1950,157 @@
       };
     }
 
-    let orders = [];
-    let pipeline = [];
-    let tasks = [];
-    let settings = getDefaultSettings();
-    let userProfile = getDefaultProfile();
-    let currentTab = 'orders';
-    let sortState = { key: 'orderDate', dir: 'desc' };
-    let orderPeriodFilter = 'ALL';
-    let pipelineSortState = { key: 'lastInteraction', dir: 'desc' };
-    let pipelinePeriodFilter = 'ALL';
-    let taskFilterState = 'ALL';
+    function getDefaultProfile(user = null) {
+      const displayName = user?.displayName
+        || (user?.email ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Sales Associate');
+      return {
+        associateName: displayName || 'Sales Associate',
+        associateId: '',
+        storeNumber: '#02',
+        storeLocation: 'Fridley, MN',
+        email: user?.email || '',
+        profileCompleted: Boolean(user?.displayName)
+      };
+    }
 
-    const initialDateParts = getLocalTodayISO().split('-').map(Number);
-    let calendarViewYear = initialDateParts[0] || new Date().getFullYear();
-    let calendarViewMonth = (initialDateParts[1] || (new Date().getMonth() + 1)) - 1;
-    let selectedCalendarDate = getLocalTodayISO();
+    function getScopedStorageKey(baseKey, scope = activeStorageScope) {
+      return `${baseKey}_${scope || 'guest'}`;
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function cleanNA(val) {
+      const s = (val || '').toString().trim();
+      return s ? s : 'N/A';
+    }
+
+    function formatCurrency(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    }
+
+    function escapeCSVCell(val) {
+      const s = val === null || val === undefined ? '' : String(val);
+      if (/[",\n\r]/.test(s)) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    }
+
+    function triggerFileDownload(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        info: 'bg-[#1E3A5F] text-white border-blue-800'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold animate-fade ${styles[type] || styles.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
 
     function getFormattedStoreBadge() {
-      const num = (userProfile.storeNumber || '').trim();
-      const loc = (userProfile.storeLocation || '').trim();
-      if (num && loc) return `Store ${num.startsWith('#') ? num : '#' + num} – ${loc}`;
-      if (num) return `Store ${num.startsWith('#') ? num : '#' + num}`;
-      if (loc) return loc;
-      return 'Slumberland Showroom';
+      const num = (userProfile.storeNumber || '#02').trim();
+      const loc = (userProfile.storeLocation || 'Fridley, MN').trim();
+      return `Store ${num.startsWith('#') ? num : '#' + num}${loc ? ' – ' + loc : ''}`;
     }
 
-    function applyProfileToUI() {
-      const assocName = (userProfile.associateName || '').trim() || 'Sales Associate';
-      const storeLabel = getFormattedStoreBadge();
-
-      const headerAssoc = document.getElementById('headerAssociateName');
-      const headerStore = document.getElementById('headerStoreBadge');
-      const footerAssoc = document.getElementById('footerAssociateLabel');
-      const footerStore = document.getElementById('footerStoreLabel');
-
-      if (headerAssoc) headerAssoc.textContent = assocName;
-      if (headerStore) headerStore.textContent = storeLabel;
-      if (footerAssoc) footerAssoc.textContent = assocName;
-      if (footerStore) footerStore.textContent = storeLabel;
-      document.title = `Slumberland Sales & Pipeline Tracker — ${assocName} (${storeLabel})`;
+    function getOrderGoalEligibleTotal(o) {
+      const sub = Number(o.subtotal) || 0;
+      const deliv = Number(o.deliveryFee) || 0;
+      const prot = Number(o.protectionPlan) || 0;
+      const raw = sub + deliv + prot;
+      return o.isSplit ? Number((raw * 0.5).toFixed(2)) : Number(raw.toFixed(2));
     }
 
-    function loadFromStorage(namespace = activeStorageNamespace, fallbackUser = null) {
-      activeStorageNamespace = namespace || 'guest';
+    function loadFromStorage(scope = 'guest', user = null) {
+      activeStorageScope = scope || 'guest';
       try {
-        // Migrate legacy un-namespaced guest data once if guest namespace is empty
-        if (activeStorageNamespace === 'guest' && !localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS))) {
-          const legacyOrders = localStorage.getItem(BASE_STORAGE_KEYS.ORDERS);
-          const legacyPipeline = localStorage.getItem(BASE_STORAGE_KEYS.PIPELINE);
-          const legacyTasks = localStorage.getItem(BASE_STORAGE_KEYS.TASKS);
-          const legacySettings = localStorage.getItem(BASE_STORAGE_KEYS.SETTINGS);
-          if (legacyOrders) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS), legacyOrders);
-          if (legacyPipeline) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE), legacyPipeline);
-          if (legacyTasks) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), legacyTasks);
-          if (legacySettings) localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), legacySettings);
-        }
+        const rawOrders = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS));
+        const rawPipeline = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE));
+        const rawTasks = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS));
+        const rawSettings = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS));
+        const rawProfile = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE));
 
-        const savedOrders = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.ORDERS)) || 'null');
-        const savedPipeline = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PIPELINE)) || 'null');
-        const savedTasks = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS)) || 'null');
-        const savedSettings = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS)) || 'null');
-        const savedProfile = JSON.parse(localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE)) || 'null');
-
-        orders = Array.isArray(savedOrders) ? savedOrders : [];
-        pipeline = Array.isArray(savedPipeline) ? savedPipeline : [];
-        tasks = Array.isArray(savedTasks) ? savedTasks : [];
-        settings = savedSettings && typeof savedSettings === 'object'
-          ? { ...getDefaultSettings(), ...savedSettings }
-          : getDefaultSettings();
-        userProfile = savedProfile && typeof savedProfile === 'object'
-          ? { ...getDefaultProfile(fallbackUser), ...savedProfile }
-          : getDefaultProfile(fallbackUser);
+        orders = rawOrders ? JSON.parse(rawOrders) : [];
+        pipeline = rawPipeline ? JSON.parse(rawPipeline) : [];
+        tasks = rawTasks ? JSON.parse(rawTasks) : [];
+        settings = { ...getDefaultSettings(), ...(rawSettings ? JSON.parse(rawSettings) : {}) };
+        userProfile = { ...getDefaultProfile(user), ...(rawProfile ? JSON.parse(rawProfile) : {}) };
       } catch (err) {
-        console.error('Error loading tracker state from storage:', err);
+        console.warn('Error loading from localStorage:', err);
         orders = [];
         pipeline = [];
         tasks = [];
         settings = getDefaultSettings();
-        userProfile = getDefaultProfile(fallbackUser);
+        userProfile = getDefaultProfile(user);
       }
 
-      const active = settings.activeDate || getLocalTodayISO();
-      selectedCalendarDate = active;
-      const [y, m] = active.split('-').map(Number);
-      if (y && m) {
-        calendarViewYear = y;
-        calendarViewMonth = m - 1;
+      if (!selectedCalendarDate) {
+        selectedCalendarDate = settings.activeDate || getLocalTodayISO();
+      }
+      const parts = selectedCalendarDate.split('-');
+      if (parts.length === 3) {
+        calendarViewYear = parseInt(parts[0], 10) || new Date().getFullYear();
+        calendarViewMonth = (parseInt(parts[1], 10) || 1) - 1;
       }
       applyProfileToUI();
     }
+
+    window.pushStateToFirestore = async function(showNotification = false) {
+      if (!currentCloudUser || typeof firebase === 'undefined' || !firebase.apps.length) return;
+      try {
+        const db = firebase.firestore();
+        await db.collection('slumberland_trackers').doc(currentCloudUser.uid).set({
+          associate: userProfile.associateName || 'Sales Associate',
+          store: getFormattedStoreBadge(),
+          updatedAt: new Date().toISOString(),
+          profile: userProfile,
+          settings,
+          orders,
+          pipeline,
+          tasks
+        }, { merge: true });
+        if (showNotification) showToast('Synced workspace to cloud!', 'success');
+      } catch (err) {
+        console.error('Firestore push error:', err);
+        if (showNotification) showToast('Cloud sync failed. Saved locally.', 'warning');
+      }
+    };
 
     function saveToStorage() {
       try {
@@ -2001,749 +2109,89 @@
         localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.TASKS), JSON.stringify(tasks));
         localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.SETTINGS), JSON.stringify(settings));
         localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEYS.PROFILE), JSON.stringify(userProfile));
-        const lbl = document.getElementById('workspaceSyncLabel');
-        if (lbl) lbl.textContent = `Saved locally at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-        if (typeof pushStateToFirestore === 'function') {
-          pushStateToFirestore(false);
-        }
       } catch (err) {
-        console.error('Error saving to localStorage:', err);
-        showToast('Could not save changes to browser storage.', 'error');
+        console.warn('Failed saving to localStorage:', err);
+      }
+      const syncLabel = document.getElementById('workspaceSyncLabel');
+      if (syncLabel) {
+        syncLabel.textContent = currentCloudUser
+          ? `Synced to cloud & browser (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+          : `Auto-saved locally (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+      }
+      if (currentCloudUser) {
+        window.pushStateToFirestore(false);
       }
     }
 
-    if (typeof window.pushStateToFirestore !== 'function') {
-      window.pushStateToFirestore = async function pushStateToFirestore(forceNotify = false) {
-        try {
-          if (!window.firebase || !firebase.apps || !firebase.apps.length) return;
-          const auth = firebase.auth ? firebase.auth() : null;
-          const user = auth ? auth.currentUser : null;
-          if (!user || !firebase.firestore) return;
-          const db = firebase.firestore();
-          await db.collection('slumberland_trackers').doc(user.uid).set({
-            associate: userProfile.associateName || user.displayName || 'Sales Associate',
-            store: getFormattedStoreBadge(),
-            profile: userProfile,
-            settings,
-            orders,
-            pipeline,
-            tasks,
-            updatedAt: new Date().toISOString()
-          }, { merge: true });
-          if (forceNotify) showToast('Synced changes to cloud!', 'success');
-        } catch (err) {
-          console.warn('Cloud push skipped or failed:', err);
-        }
-      };
-    }
-
-    function openProfileModal(isOnboarding = false) {
-      document.getElementById('profileAssociateNameInput').value = userProfile.associateName || '';
-      document.getElementById('profileAssociateIdInput').value = userProfile.associateId || '';
-      document.getElementById('profileStoreNumberInput').value = userProfile.storeNumber || '';
-      document.getElementById('profileStoreLocationInput').value = userProfile.storeLocation || '';
-      document.getElementById('profileMonthlyGoalInput').value = settings.monthlyGoal ?? 100000;
-      document.getElementById('profileDailyGoalInput').value = settings.dailyGoal ?? 5000;
-
-      const welcomeBanner = document.getElementById('profileWelcomeBanner');
-      const heading = document.getElementById('profileModalHeading');
-      if (welcomeBanner) welcomeBanner.classList.toggle('hidden', !isOnboarding);
-      if (heading) heading.textContent = isOnboarding ? 'Complete Your Associate Profile' : 'Sales Associate Profile';
-
-      document.getElementById('profileModal').classList.remove('hidden');
-    }
-
-    function closeProfileModal() {
-      document.getElementById('profileModal').classList.add('hidden');
-    }
-
-    async function saveProfileForm(e) {
-      e.preventDefault();
-      const nameVal = document.getElementById('profileAssociateNameInput').value.trim();
-      if (!nameVal) {
-        showToast('Please enter your full name.', 'warning');
-        return;
-      }
-
-      userProfile = {
-        ...userProfile,
-        associateName: nameVal,
-        associateId: document.getElementById('profileAssociateIdInput').value.trim(),
-        storeNumber: document.getElementById('profileStoreNumberInput').value.trim() || '#02',
-        storeLocation: document.getElementById('profileStoreLocationInput').value.trim() || 'Fridley, MN',
-        email: currentCloudUser?.email || userProfile.email || '',
-        profileCompleted: true
-      };
-
-      const mGoal = parseFloat(document.getElementById('profileMonthlyGoalInput').value);
-      const dGoal = parseFloat(document.getElementById('profileDailyGoalInput').value);
-      if (Number.isFinite(mGoal) && mGoal >= 0) settings.monthlyGoal = mGoal;
-      if (Number.isFinite(dGoal) && dGoal >= 0) settings.dailyGoal = dGoal;
-
-      if (currentCloudUser && typeof currentCloudUser.updateProfile === 'function') {
-        try {
-          await currentCloudUser.updateProfile({ displayName: nameVal });
-        } catch (err) {
-          console.warn('Could not update Firebase Auth displayName:', err);
-        }
-      }
-
-      applyProfileToUI();
-      applySettingsToUI();
-      saveToStorage();
-      renderAll();
-      refreshCloudModalUI();
-      closeProfileModal();
-      showToast(`Profile updated for ${userProfile.associateName}!`, 'success');
-    }
-
-    let latestExtractedOrder = null;
-    let latestExtractedZones = { topMiddleText: '', topRightText: '', bodyText: '' };
-    let batchCsvParsedOrders = [];
-
-    // =========================================================================
-    // BATCH CSV IMPORT FOR SALES ORDERS (WITH SPLIT ORDER SUPPORT)
-    // =========================================================================
-    function openBatchCsvModal() {
-      batchCsvParsedOrders = [];
-      const fileLabel = document.getElementById('batchCsvFileNameLabel');
-      const rawBox = document.getElementById('batchCsvRawTextarea');
-      if (fileLabel) {
-        fileLabel.textContent = 'Automatically maps columns (Order #, Date, Delivery, Customer, Items, Subtotal, Delivery, Protection, Tax, Total, Status, Paid, Split)';
-      }
-      if (rawBox) rawBox.value = '';
-      renderBatchCsvPreview();
-      document.getElementById('batchCsvModal').classList.remove('hidden');
-    }
-
-    function closeBatchCsvModal() {
-      document.getElementById('batchCsvModal').classList.add('hidden');
-    }
-
-    function handleBatchCsvDragOver(e) {
-      e.preventDefault();
-      document.getElementById('batchCsvDropzone')?.classList.add('border-emerald-500', 'bg-emerald-50/60');
-    }
-
-    function handleBatchCsvDragLeave(e) {
-      e.preventDefault();
-      document.getElementById('batchCsvDropzone')?.classList.remove('border-emerald-500', 'bg-emerald-50/60');
-    }
-
-    function handleBatchCsvDrop(e) {
-      e.preventDefault();
-      handleBatchCsvDragLeave(e);
-      const file = e.dataTransfer?.files?.[0];
-      if (file) processBatchCsvFile(file);
-    }
-
-    function handleBatchCsvFileSelect(e) {
-      const file = e.target?.files?.[0];
-      e.target.value = '';
-      if (file) processBatchCsvFile(file);
-    }
-
-    function processBatchCsvFile(file) {
-      const fileLabel = document.getElementById('batchCsvFileNameLabel');
-      if (fileLabel) fileLabel.textContent = `Selected file: ${file.name} (${Math.round(file.size / 1024)} KB)`;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const text = String(reader.result || '');
-        const rawBox = document.getElementById('batchCsvRawTextarea');
-        if (rawBox) rawBox.value = text;
-        parseBatchCsvContent(text);
-      };
-      reader.onerror = () => showToast('Could not read the selected CSV file.', 'error');
-      reader.readAsText(file);
-    }
-
-    function parseRawCsvRows(csvText) {
-      const rows = [];
-      let currentRow = [];
-      let currentVal = '';
-      let inQuotes = false;
-      const clean = String(csvText || '').replace(/^\uFEFF/, '');
-
-      for (let i = 0; i < clean.length; i++) {
-        const ch = clean[i];
-        const next = clean[i + 1];
-
-        if (inQuotes) {
-          if (ch === '"' && next === '"') {
-            currentVal += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            currentVal += ch;
-          }
-        } else {
-          if (ch === '"') {
-            inQuotes = true;
-          } else if (ch === ',') {
-            currentRow.push(currentVal.trim());
-            currentVal = '';
-          } else if (ch === '\r' && next === '\n') {
-            currentRow.push(currentVal.trim());
-            rows.push(currentRow);
-            currentRow = [];
-            currentVal = '';
-            i++;
-          } else if (ch === '\n' || ch === '\r') {
-            currentRow.push(currentVal.trim());
-            rows.push(currentRow);
-            currentRow = [];
-            currentVal = '';
-          } else {
-            currentVal += ch;
-          }
-        }
-      }
-
-      if (currentVal.length > 0 || currentRow.length > 0) {
-        currentRow.push(currentVal.trim());
-        rows.push(currentRow);
-      }
-      return rows;
-    }
-
-    function parseCurrencyCell(val) {
-      if (val === null || val === undefined) return 0;
-      const str = String(val).trim();
-      if (!str || /^n\/?a$/i.test(str) || str === '-' || str === '—') return 0;
-      const isNegative = /^\(.*\)$/.test(str) || str.startsWith('-');
-      const cleaned = str.replace(/[$,()\s-]/g, '');
-      const num = parseFloat(cleaned);
-      if (!Number.isFinite(num)) return 0;
-      return Number((isNegative ? -num : num).toFixed(2));
-    }
-
-    function parseSplitFlag(val, rowCells = [], colIdx = {}) {
-      const str = String(val ?? '').trim().toLowerCase();
-      if (str) {
-        if (['true', 'yes', 'y', '1', 'split', '50/50', '50%', '✓', 'x'].includes(str)) return true;
-        if (str.includes('split') || str.includes('50/50') || str.includes('50%')) return true;
-        if (['false', 'no', 'n', '0', 'none', 'full', '100%', '—', '-'].includes(str)) return false;
-      }
-
-      // Check Salesperson 1 & Salesperson 2 columns / percentages (e.g., "Salesperson 1: 50%", "Salesperson 2: 50%")
-      const sp1 = colIdx.salesperson1 >= 0 ? String(rowCells[colIdx.salesperson1] || '').trim() : '';
-      const sp2 = colIdx.salesperson2 >= 0 ? String(rowCells[colIdx.salesperson2] || '').trim() : '';
-      const sp1Pct = colIdx.salesperson1Pct >= 0 ? String(rowCells[colIdx.salesperson1Pct] || '').trim() : '';
-      const sp2Pct = colIdx.salesperson2Pct >= 0 ? String(rowCells[colIdx.salesperson2Pct] || '').trim() : '';
-
-      const hasValidSp2 = sp2 && !/^(?:n\/?a|none|-|—|0|0%)$/i.test(sp2);
-      const hasSplitPct = [sp1, sp2, sp1Pct, sp2Pct].some(cell => /\b50(?:\.0+)?%?\b/.test(cell));
-      if (hasValidSp2 || hasSplitPct) return true;
-
-      // Fallback check across full row text for Salesperson 1/2 50% or split markers
-      const joined = rowCells.map(c => String(c || '')).join(' ');
-      if (/salesperson\s*1[\s\S]*50%[\s\S]*salesperson\s*2[\s\S]*50%/i.test(joined)) return true;
-      if (/\b(?:50\/50|50%\s*split|split\s*sale|split)\b/i.test(joined)) return true;
-
-      return false;
-    }
-
-    function parsePaidFlag(val) {
-      const str = String(val ?? '').trim().toLowerCase();
-      if (!str) return true;
-      if (['false', 'no', 'n', '0', 'due', 'unpaid', 'pending', 'quote', '—', '-'].includes(str)) return false;
-      return true;
-    }
-
-    function normalizeCsvDate(rawDate, fallbackOrderNum = '') {
-      const s = String(rawDate || '').trim();
-      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-      const slashM = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-      if (slashM) {
-        const yr = slashM[3].length === 2 ? `20${slashM[3]}` : slashM[3];
-        return `${yr}-${slashM[1].padStart(2, '0')}-${slashM[2].padStart(2, '0')}`;
-      }
-      const digits = String(fallbackOrderNum || '').replace(/\D/g, '');
-      if (digits.length >= 4) {
-        const mm = parseInt(digits.slice(0, 2), 10);
-        const dd = parseInt(digits.slice(2, 4), 10);
-        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-          const baseYear = (settings.activeDate || getLocalTodayISO()).slice(0, 4);
-          return `${baseYear}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-        }
-      }
-      return settings.activeDate || getLocalTodayISO();
-    }
-
-    function cleanDeliveryDateValue(rawVal) {
-      let s = String(rawVal || '').trim();
-      if (!s || /^n\/?a$/i.test(s)) return 'When In';
-      s = s.replace(/\s*\(?\s*zone[^)]*\)?/gi, '').trim();
-      if (/will\s*call/i.test(s)) return 'Will Call';
-      if (/when\s*in/i.test(s)) return 'When In';
-      const iso = s.match(/(\d{4}-\d{2}-\d{2})/);
-      if (iso) return iso[1];
-      const slash = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-      if (slash) {
-        const yr = slash[3].length === 2 ? `20${slash[3]}` : slash[3];
-        return `${yr}-${slash[1].padStart(2, '0')}-${slash[2].padStart(2, '0')}`;
-      }
-      return s || 'When In';
-    }
-
-    function normalizeDeliveryMethod(rawMethod, rawDelivDate = '') {
-      const combined = `${rawMethod || ''} ${rawDelivDate || ''}`.toLowerCase();
-      if (combined.includes('pickup') || combined.includes('pick up') || combined.includes('will call')) {
-        return 'Pickup';
-      }
-      if (combined.includes('doorstep') || combined.includes('ship') || combined.includes('drop')) {
-        return 'Doorstep';
-      }
-      return 'Full-Service';
-    }
-
-    function cleanNA(val) {
-      const s = String(val ?? '').trim();
-      return !s || /^n\/?a$/i.test(s) || s === '-' || s === '—' ? 'N/A' : s;
-    }
-
-    function parseBatchCsvContent(csvText) {
-      const rawRows = parseRawCsvRows(csvText);
-      if (rawRows.length < 2) {
-        batchCsvParsedOrders = [];
-        renderBatchCsvPreview();
-        return;
-      }
-
-      // Locate header row (supports CSVs that have 1-2 KPI summary rows above the header)
-      let headerRowIdx = 0;
-      for (let i = 0; i < Math.min(rawRows.length, 5); i++) {
-        const joined = rawRows[i].join(' ').toLowerCase();
-        if ((joined.includes('order') || joined.includes('invoice')) && (joined.includes('customer') || joined.includes('subtotal') || joined.includes('total'))) {
-          headerRowIdx = i;
-          break;
-        }
-      }
-
-      const headers = rawRows[headerRowIdx].map(h => String(h || '').toLowerCase().trim());
-      const findCol = predicates => headers.findIndex(h => predicates.some(fn => fn(h)));
-
-      const colIdx = {
-        orderNumber: findCol([h => h.includes('order') && (h.includes('#') || h.includes('num') || h.includes('no') || h === 'order'), h => h.includes('invoice')]),
-        orderDate: findCol([h => h.includes('order date') || h === 'date' || h === 'sale date']),
-        deliveryDate: findCol([h => h.includes('delivery date') || h === 'delivery' && !h.includes('fee') && !h.includes('method')]),
-        deliveryMethod: findCol([h => h.includes('method') || h.includes('delivery type') || h.includes('shipping')]),
-        customerName: findCol([h => h.includes('customer') || h === 'name' || h.includes('client')]),
-        phone: findCol([h => h.includes('phone') || h.includes('mobile') || h.includes('tel')]),
-        email: findCol([h => h.includes('email')]),
-        address: findCol([h => h.includes('address') || h.includes('city') || h.includes('zip')]),
-        itemsPurchased: findCol([h => h.includes('item') || h.includes('product') || h.includes('description') || h.includes('merchandise')]),
-        subtotal: findCol([h => h.includes('subtotal') || h.includes('gross') || h.includes('merch')]),
-        deliveryFee: findCol([h => h.includes('delivery fee') || h.includes('deliv fee') || h.includes('delivery $') || h === 'delivery charge']),
-        protectionPlan: findCol([h => h.includes('protection') || h.includes('slumbercare') || h.includes('warranty')]),
-        taxAmount: findCol([h => h.includes('tax')]),
-        totalCost: findCol([h => h.includes('grand total') || h === 'total' || h.includes('total cost') || h.includes('invoice total')]),
-        status: findCol([h => h === 'status' || h.includes('order status')]),
-        paidInFull: findCol([h => h.includes('paid') || h.includes('payment')]),
-        isSplit: findCol([h => h.includes('split') || h.includes('associate share') || h.includes('50/50')]),
-        salesperson1: findCol([h => h.includes('salesperson 1') || h.includes('sales person 1') || h.includes('rep 1') || h === 'sp1']),
-        salesperson2: findCol([h => h.includes('salesperson 2') || h.includes('sales person 2') || h.includes('rep 2') || h === 'sp2']),
-        salesperson1Pct: findCol([h => (h.includes('salesperson 1') || h.includes('sp1')) && (h.includes('%') || h.includes('pct') || h.includes('share'))]),
-        salesperson2Pct: findCol([h => (h.includes('salesperson 2') || h.includes('sp2')) && (h.includes('%') || h.includes('pct') || h.includes('share'))])
-      };
-
-      const parsedList = [];
-      for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
-        const row = rawRows[r];
-        if (!row || row.every(c => !String(c || '').trim())) continue;
-
-        const getVal = idx => (idx >= 0 && idx < row.length ? row[idx] : '');
-        const rawOrderNum = String(getVal(colIdx.orderNumber) || '').trim().toUpperCase();
-        const rawCustomer = String(getVal(colIdx.customerName) || '').trim();
-        if (!rawOrderNum && !rawCustomer) continue;
-
-        const orderNumber = rawOrderNum || `CSV-${Date.now().toString().slice(-5)}-${r}`;
-        const orderDate = normalizeCsvDate(getVal(colIdx.orderDate), orderNumber);
-        const rawDelivDate = getVal(colIdx.deliveryDate);
-        const rawDelivMethod = getVal(colIdx.deliveryMethod);
-        const deliveryDate = cleanDeliveryDateValue(rawDelivDate);
-        const deliveryMethod = normalizeDeliveryMethod(rawDelivMethod, rawDelivDate);
-
-        const deliveryFee = parseCurrencyCell(getVal(colIdx.deliveryFee));
-        const protectionPlan = parseCurrencyCell(getVal(colIdx.protectionPlan));
-        const taxAmount = parseCurrencyCell(getVal(colIdx.taxAmount));
-        let totalCost = parseCurrencyCell(getVal(colIdx.totalCost));
-        let subtotal = parseCurrencyCell(getVal(colIdx.subtotal));
-
-        // Calculate subtotal directly by subtracting tax from Grand Total
-        if (totalCost > 0) {
-          subtotal = Number(Math.max(0, totalCost - taxAmount).toFixed(2));
-        } else if (subtotal > 0) {
-          totalCost = Number((subtotal + taxAmount).toFixed(2));
-        }
-
-        const goalEligibleCost = Number(Math.max(0, totalCost - taxAmount).toFixed(2));
-
-        const rawStatus = String(getVal(colIdx.status) || '').trim();
-        const validStatuses = ['Pending', 'Confirmed', 'Scheduled', 'Delivered', 'Cancelled'];
-        const matchedStatus = validStatuses.find(st => st.toLowerCase() === rawStatus.toLowerCase()) || 'Confirmed';
-
-        const paidInFull = parsePaidFlag(getVal(colIdx.paidInFull));
-        const isSplit = parseSplitFlag(getVal(colIdx.isSplit), row, colIdx);
-
-        parsedList.push({
-          id: `ord-${Date.now()}-${r}-${Math.floor(Math.random() * 1000)}`,
-          orderNumber,
-          orderDate,
-          deliveryDate,
-          deliveryMethod,
-          customerName: rawCustomer || 'Walk-In Customer',
-          phone: cleanNA(getVal(colIdx.phone)),
-          email: cleanNA(getVal(colIdx.email)),
-          address: cleanNA(getVal(colIdx.address)),
-          itemsPurchased: String(getVal(colIdx.itemsPurchased) || '').trim() || 'Imported CSV Merchandise',
-          subtotal,
-          deliveryFee,
-          protectionPlan,
-          taxAmount,
-          goalEligibleCost,
-          totalCost,
-          status: matchedStatus,
-          paidInFull,
-          isSplit,
-          createdAt: new Date().toISOString()
-        });
-      }
-
-      batchCsvParsedOrders = parsedList;
-      renderBatchCsvPreview();
-    }
-
-    function toggleBatchCsvRowSplit(idx) {
-      if (!batchCsvParsedOrders[idx]) return;
-      batchCsvParsedOrders[idx].isSplit = !batchCsvParsedOrders[idx].isSplit;
-      renderBatchCsvPreview();
-    }
-
-    function removeBatchCsvRow(idx) {
-      batchCsvParsedOrders.splice(idx, 1);
-      renderBatchCsvPreview();
-    }
-
-    function getOrderGoalEligibleTotal(order) {
-      if (!order) return 0;
-      const base = Number.isFinite(Number(order.goalEligibleCost))
-        ? Number(order.goalEligibleCost)
-        : Number(order.subtotal || 0) + Number(order.deliveryFee || 0) + Number(order.protectionPlan || 0);
-      const multiplier = order.isSplit ? 0.5 : 1;
-      return Number((base * multiplier).toFixed(2));
-    }
-
-    function formatCurrency(val) {
-      const num = Number(val);
-      const safe = Number.isFinite(num) ? num : 0;
-      return safe.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-    }
-
-    function escapeHTML(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function escapeCSVCell(val) {
-      const s = String(val ?? '');
-      if (/[",\r\n]/.test(s)) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    }
-
-    function triggerFileDownload(content, filename, mimeType) {
-      const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 500);
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const palette = {
-        success: 'bg-emerald-600 text-white border-emerald-500',
-        error: 'bg-rose-600 text-white border-rose-500',
-        warning: 'bg-amber-600 text-white border-amber-500',
-        info: 'bg-[#1E3A5F] text-white border-white/15'
-      };
-      const iconMap = {
-        success: 'fa-circle-check',
-        error: 'fa-circle-exclamation',
-        warning: 'fa-triangle-exclamation',
-        info: 'fa-circle-info'
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold animate-fade ${palette[type] || palette.info}`;
-      el.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info}"></i><span>${escapeHTML(message)}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => el.remove(), 260);
-      }, 3600);
-    }
-
-    function renderBatchCsvPreview() {
-      const summaryBar = document.getElementById('batchCsvSummaryBar');
-      const wrapper = document.getElementById('batchCsvPreviewWrapper');
-      const tbody = document.getElementById('batchCsvPreviewBody');
-      const importBtn = document.getElementById('confirmBatchCsvImportBtn');
-
-      const hasRows = batchCsvParsedOrders.length > 0;
-      if (summaryBar) summaryBar.classList.toggle('hidden', !hasRows);
-      if (wrapper) wrapper.classList.toggle('hidden', !hasRows);
-      if (importBtn) importBtn.disabled = !hasRows;
-
-      if (!hasRows || !tbody) return;
-
-      const splitCount = batchCsvParsedOrders.filter(o => o.isSplit).length;
-      const totalGoalCredit = batchCsvParsedOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
-
-      const countBadge = document.getElementById('batchCsvCountBadge');
-      const splitBadge = document.getElementById('batchCsvSplitBadge');
-      const goalBadge = document.getElementById('batchCsvGoalTotalBadge');
-      if (countBadge) countBadge.textContent = `${batchCsvParsedOrders.length} Order${batchCsvParsedOrders.length === 1 ? '' : 's'} Ready`;
-      if (splitBadge) splitBadge.textContent = `${splitCount} Split Sale${splitCount === 1 ? '' : 's'} (50%)`;
-      if (goalBadge) goalBadge.textContent = `Goal Credit: ${formatCurrency(totalGoalCredit)}`;
-
-      tbody.innerHTML = batchCsvParsedOrders.map((o, idx) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 font-mono font-bold text-[#1E3A5F] whitespace-nowrap">${escapeHTML(o.orderNumber)}</td>
-          <td class="px-3 py-2 whitespace-nowrap text-slate-700">${escapeHTML(o.orderDate)}</td>
-          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHTML(o.deliveryDate)}</td>
-          <td class="px-3 py-2 font-bold text-slate-900 whitespace-nowrap">${escapeHTML(o.customerName)}</td>
-          <td class="px-3 py-2 text-slate-700 max-w-[200px] truncate" title="${escapeHTML(o.itemsPurchased)}">${escapeHTML(o.itemsPurchased)}</td>
-          <td class="px-3 py-2 text-right whitespace-nowrap">${formatCurrency(o.subtotal)}</td>
-          <td class="px-3 py-2 text-right whitespace-nowrap text-slate-600">${formatCurrency(o.deliveryFee + o.protectionPlan)}</td>
-          <td class="px-3 py-2 text-right whitespace-nowrap text-slate-500">${formatCurrency(o.taxAmount)}</td>
-          <td class="px-3 py-2 text-right whitespace-nowrap font-extrabold text-slate-900">${formatCurrency(o.totalCost)}</td>
-          <td class="px-3 py-2 text-center whitespace-nowrap">
-            <button type="button" onclick="toggleBatchCsvRowSplit(${idx})" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold cursor-pointer transition ${o.isSplit ? 'bg-purple-100 text-purple-800 border border-purple-300' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}" title="Click to toggle 50/50 split sale">
-              ${o.isSplit ? '50/50 Split' : 'Full (100%)'}
-            </button>
-          </td>
-          <td class="px-3 py-2 text-center whitespace-nowrap font-bold ${o.paidInFull ? 'text-emerald-700' : 'text-amber-700'}">
-            ${o.paidInFull ? '✓' : '—'}
-          </td>
-          <td class="px-3 py-2 text-center whitespace-nowrap">
-            <button type="button" onclick="removeBatchCsvRow(${idx})" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="Exclude row">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function commitBatchCsvImport() {
-      if (!batchCsvParsedOrders.length) return;
-      const dupMode = document.getElementById('batchCsvDuplicateMode')?.value || 'UPDATE';
-      let addedCount = 0;
-      let updatedCount = 0;
-      let skippedCount = 0;
-
-      batchCsvParsedOrders.forEach(incoming => {
-        const existingIdx = orders.findIndex(o => String(o.orderNumber || '').toUpperCase() === incoming.orderNumber);
-        if (existingIdx !== -1 && dupMode === 'SKIP') {
-          skippedCount++;
-          return;
-        }
-        if (existingIdx !== -1 && dupMode === 'UPDATE') {
-          orders[existingIdx] = {
-            ...orders[existingIdx],
-            ...incoming,
-            id: orders[existingIdx].id,
-            createdAt: orders[existingIdx].createdAt || incoming.createdAt
-          };
-          updatedCount++;
-          return;
-        }
-        orders.unshift({
-          ...incoming,
-          id: `ord-${Date.now()}-${Math.floor(Math.random() * 100000)}`
-        });
-        addedCount++;
-      });
-
-      saveToStorage();
-      renderAll();
-      closeBatchCsvModal();
-
-      const parts = [];
-      if (addedCount) parts.push(`${addedCount} added`);
-      if (updatedCount) parts.push(`${updatedCount} updated`);
-      if (skippedCount) parts.push(`${skippedCount} skipped`);
-      showToast(`Batch CSV import complete: ${parts.join(', ')}.`, 'success');
-    }
-
-    function renderAll() {
-      if (typeof renderDashboard === 'function') renderDashboard();
-      if (typeof renderOrdersTable === 'function') renderOrdersTable();
-      if (typeof renderPipelineTable === 'function') renderPipelineTable();
-      if (typeof renderCalendarTab === 'function') renderCalendarTab();
-      if (typeof renderTasksTab === 'function') renderTasksTab();
-      if (typeof renderQuickTasksBanner === 'function') renderQuickTasksBanner();
-      if (typeof updateTabBadges === 'function') updateTabBadges();
-    }
-
-    function downloadSampleBatchCsvTemplate() {
-      const headers = [
-        'Order #', 'Order Date', 'Delivery Date', 'Delivery Method',
-        'Customer Name', 'Phone', 'Email', 'Address',
-        'Items Purchased', 'Subtotal', 'Delivery Fee', 'Protection Plan',
-        'Sales Tax', 'Grand Total', 'Status', 'Paid In Full', '50/50 Split'
-      ];
-      const sampleRows = [
-        ['1212602AB11', '2026-12-12', '2026-12-19', 'Full-Service', 'Sample Customer One', '612-555-0142', 'N/A', '123 Main St, Fridley, MN 55432', '1x Glenwood 6Pc Sectional', '2499.99', '199.99', '379.99', '262.57', '3342.54', 'Confirmed', 'Yes', 'No'],
-        ['1212602CD22', '2026-12-12', 'When In', 'Doorstep', 'Sample Customer Two', '763-555-0199', 'customer@example.com', '456 Oak Ave, Blaine, MN 55434', '2x Norton Rocker Recliner', '1199.98', '0.00', '139.99', '114.23', '1454.20', 'Confirmed', 'Yes', 'Yes']
-      ];
-      const csv = [headers, ...sampleRows].map(r => r.map(escapeCSVCell).join(',')).join('\r\n');
-      triggerFileDownload(csv, `slumberland_batch_orders_template.csv`, 'text/csv;charset=utf-8;');
-      showToast('Downloaded sample batch CSV template.', 'info');
-    }
-
-    // =========================================================================
-    // NAVIGATION TABS, SETTINGS & DASHBOARD KPI RENDERING
-    // =========================================================================
-    function switchTab(tabName) {
-      currentTab = tabName || 'orders';
-      const panels = {
-        orders: document.getElementById('ordersTabPanel'),
-        pipeline: document.getElementById('pipelineTabPanel'),
-        calendar: document.getElementById('calendarTabPanel'),
-        tasks: document.getElementById('tasksTabPanel')
-      };
-      const buttons = {
-        orders: document.getElementById('tabBtnOrders'),
-        pipeline: document.getElementById('tabBtnPipeline'),
-        calendar: document.getElementById('tabBtnCalendar'),
-        tasks: document.getElementById('tabBtnTasks')
-      };
-
-      Object.keys(panels).forEach(key => {
-        if (panels[key]) panels[key].classList.toggle('hidden', key !== currentTab);
-        if (buttons[key]) {
-          buttons[key].classList.toggle('tab-active', key === currentTab);
-          buttons[key].classList.toggle('tab-inactive', key !== currentTab);
-        }
-      });
-
-      if (currentTab === 'orders') renderOrdersTable();
-      if (currentTab === 'pipeline') renderPipelineTable();
-      if (currentTab === 'calendar') renderCalendarTab();
-      if (currentTab === 'tasks') renderTasksTab();
+    function applyProfileToUI() {
+      const name = userProfile.associateName || 'Sales Associate';
+      const badge = getFormattedStoreBadge();
+      const headerNameEl = document.getElementById('headerAssociateName');
+      const headerBadgeEl = document.getElementById('headerStoreBadge');
+      const footerAssocEl = document.getElementById('footerAssociateLabel');
+      const footerStoreEl = document.getElementById('footerStoreLabel');
+      if (headerNameEl) headerNameEl.textContent = name;
+      if (headerBadgeEl) headerBadgeEl.textContent = badge;
+      if (footerAssocEl) footerAssocEl.textContent = name;
+      if (footerStoreEl) footerStoreEl.textContent = badge;
     }
 
     function applySettingsToUI() {
       const dateInput = document.getElementById('trackerDateInput');
+      const mGoalInput = document.getElementById('monthlyGoalInput');
+      const dGoalInput = document.getElementById('dailyGoalInput');
       if (dateInput) dateInput.value = settings.activeDate || getLocalTodayISO();
-      const mInput = document.getElementById('monthlyGoalInput');
-      if (mInput) mInput.value = settings.monthlyGoal ?? 100000;
-      const dInput = document.getElementById('dailyGoalInput');
-      if (dInput) dInput.value = settings.dailyGoal ?? 5000;
+      if (mGoalInput) mGoalInput.value = settings.monthlyGoal ?? 100000;
+      if (dGoalInput) dGoalInput.value = settings.dailyGoal ?? 5000;
 
+      const dashSec = document.getElementById('goalDashboardSection');
+      const toggleBtn = document.getElementById('toggleGoalCardsBtn');
+      const toggleKnob = document.getElementById('toggleGoalCardsKnob');
       const showGoals = settings.showGoalCards !== false;
-      const goalSec = document.getElementById('goalDashboardSection');
-      const goalBtn = document.getElementById('toggleGoalCardsBtn');
-      const goalKnob = document.getElementById('toggleGoalCardsKnob');
-      if (goalSec) goalSec.classList.toggle('hidden', !showGoals);
-      if (goalBtn) {
-        goalBtn.setAttribute('aria-checked', String(showGoals));
-        goalBtn.classList.toggle('bg-[#1E3A5F]', showGoals);
-        goalBtn.classList.toggle('bg-slate-300', !showGoals);
+      if (dashSec) dashSec.classList.toggle('hidden', !showGoals);
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-checked', String(showGoals));
+        toggleBtn.classList.toggle('bg-[#1E3A5F]', showGoals);
+        toggleBtn.classList.toggle('bg-slate-300', !showGoals);
       }
-      if (goalKnob) {
-        goalKnob.classList.toggle('translate-x-5', showGoals);
-        goalKnob.classList.toggle('translate-x-0', !showGoals);
+      if (toggleKnob) {
+        toggleKnob.classList.toggle('translate-x-5', showGoals);
+        toggleKnob.classList.toggle('translate-x-0', !showGoals);
       }
 
-      const banner = document.getElementById('upcomingTasksBanner');
-      if (banner) banner.classList.toggle('hidden', settings.showQuickTasksBanner === false);
+      const tasksBanner = document.getElementById('upcomingTasksBanner');
+      if (tasksBanner) {
+        tasksBanner.classList.toggle('hidden', settings.showQuickTasksBanner === false);
+      }
     }
 
-    function handleTrackerDateChange(newDate) {
-      if (!newDate) return;
-      settings.activeDate = newDate;
-      selectedCalendarDate = newDate;
-      const [y, m] = newDate.split('-').map(Number);
-      if (y && m) {
-        calendarViewYear = y;
-        calendarViewMonth = m - 1;
+    function handleTrackerDateChange(val) {
+      if (!val) return;
+      settings.activeDate = val;
+      selectedCalendarDate = val;
+      const parts = val.split('-');
+      if (parts.length === 3) {
+        calendarViewYear = parseInt(parts[0], 10);
+        calendarViewMonth = parseInt(parts[1], 10) - 1;
       }
       saveToStorage();
       renderAll();
-    }
-
-    function getDateBoundsForPeriod(periodKey, customStartId, customEndId) {
-      const anchorStr = settings.activeDate || getLocalTodayISO();
-      const [ay, am, ad] = anchorStr.split('-').map(Number);
-      const anchorDate = new Date(ay, (am || 1) - 1, ad || 1);
-      const toISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-      if (periodKey === 'DAY') {
-        return { start: anchorStr, end: anchorStr, label: `Day (${anchorStr})` };
-      }
-      if (periodKey === 'WEEK') {
-        const dayOfWeek = anchorDate.getDay();
-        const startD = new Date(anchorDate);
-        startD.setDate(anchorDate.getDate() - dayOfWeek);
-        const endD = new Date(startD);
-        endD.setDate(startD.getDate() + 6);
-        const s = toISO(startD);
-        const e = toISO(endD);
-        return { start: s, end: e, label: `Week (${s} to ${e})` };
-      }
-      if (periodKey === 'MONTH') {
-        const startD = new Date(ay, (am || 1) - 1, 1);
-        const endD = new Date(ay, am || 1, 0);
-        const s = toISO(startD);
-        const e = toISO(endD);
-        return { start: s, end: e, label: `Month (${anchorStr.slice(0, 7)})` };
-      }
-      if (periodKey === 'LAST_MONTH') {
-        const startD = new Date(ay, (am || 1) - 2, 1);
-        const endD = new Date(ay, (am || 1) - 1, 0);
-        const s = toISO(startD);
-        const e = toISO(endD);
-        return { start: s, end: e, label: `Last Month (${s.slice(0, 7)})` };
-      }
-      if (periodKey === 'YEAR') {
-        return { start: `${ay}-01-01`, end: `${ay}-12-31`, label: `Year (${ay})` };
-      }
-      if (periodKey === 'CUSTOM') {
-        const s = document.getElementById(customStartId)?.value || '';
-        const e = document.getElementById(customEndId)?.value || '';
-        return { start: s, end: e, label: s || e ? `Custom (${s || 'Any'} to ${e || 'Any'})` : 'Custom Range' };
-      }
-      return { start: '', end: '', label: 'All Dates' };
-    }
-
-    function matchesDateBounds(dateStr, bounds) {
-      if (!bounds || (!bounds.start && !bounds.end)) return true;
-      const d = String(dateStr || '').slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
-      if (bounds.start && d < bounds.start) return false;
-      if (bounds.end && d > bounds.end) return false;
-      return true;
     }
 
     function setTodayToCurrentDate() {
       const today = getLocalTodayISO();
       handleTrackerDateChange(today);
       applySettingsToUI();
-      showToast(`Active tracker date set to today (${today}).`, 'info');
+      showToast(`Active date set to today (${today})`, 'info');
+    }
+
+    function updateGoalTargets() {
+      const m = parseFloat(document.getElementById('monthlyGoalInput')?.value);
+      const d = parseFloat(document.getElementById('dailyGoalInput')?.value);
+      if (!isNaN(m) && m >= 0) settings.monthlyGoal = m;
+      if (!isNaN(d) && d >= 0) settings.dailyGoal = d;
+      saveToStorage();
+      renderDashboardKPIs();
     }
 
     function toggleGoalCards() {
@@ -2752,131 +2200,231 @@
       saveToStorage();
     }
 
-    function updateGoalTargets() {
-      const mVal = parseFloat(document.getElementById('monthlyGoalInput')?.value);
-      const dVal = parseFloat(document.getElementById('dailyGoalInput')?.value);
-      if (Number.isFinite(mVal) && mVal >= 0) settings.monthlyGoal = mVal;
-      if (Number.isFinite(dVal) && dVal >= 0) settings.dailyGoal = dVal;
-      saveToStorage();
-      renderDashboard();
-    }
-
     function toggleUpcomingTasksBanner() {
       settings.showQuickTasksBanner = settings.showQuickTasksBanner === false;
       applySettingsToUI();
       saveToStorage();
     }
 
-    function updateTabBadges() {
-      const openTasks = tasks.filter(t => !t.completed).length;
-      const scheduledDelivs = orders.filter(o => o.status !== 'Cancelled' && /^\d{4}-\d{2}-\d{2}$/.test(String(o.deliveryDate || ''))).length;
-      const activeLeads = pipeline.filter(l => !['Converted', 'Lost'].includes(l.status)).length;
-
-      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
-      setTxt('tabOrdersBadge', orders.length);
-      setTxt('tabPipelineBadge', activeLeads);
-      setTxt('tabCalendarBadge', scheduledDelivs);
-      setTxt('tabTasksBadge', openTasks);
-      setTxt('headerTasksCountBadge', openTasks);
-      setTxt('bannerOpenCountText', `${openTasks} open`);
+    // =========================================================================
+    // PROFILE MODAL
+    // =========================================================================
+    function openProfileModal(isWelcome = false) {
+      document.getElementById('profileWelcomeBanner')?.classList.toggle('hidden', !isWelcome);
+      document.getElementById('profileAssociateNameInput').value = userProfile.associateName || '';
+      document.getElementById('profileAssociateIdInput').value = userProfile.associateId || '';
+      document.getElementById('profileStoreNumberInput').value = userProfile.storeNumber || '#02';
+      document.getElementById('profileStoreLocationInput').value = userProfile.storeLocation || 'Fridley, MN';
+      document.getElementById('profileMonthlyGoalInput').value = settings.monthlyGoal ?? 100000;
+      document.getElementById('profileDailyGoalInput').value = settings.dailyGoal ?? 5000;
+      document.getElementById('profileModal').classList.remove('hidden');
     }
 
-    function renderDashboard() {
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.add('hidden');
+    }
+
+    function saveProfileForm(e) {
+      e.preventDefault();
+      userProfile.associateName = document.getElementById('profileAssociateNameInput').value.trim() || 'Sales Associate';
+      userProfile.associateId = document.getElementById('profileAssociateIdInput').value.trim();
+      const rawStore = document.getElementById('profileStoreNumberInput').value.trim() || '#02';
+      userProfile.storeNumber = rawStore.startsWith('#') ? rawStore : `#${rawStore}`;
+      userProfile.storeLocation = document.getElementById('profileStoreLocationInput').value.trim() || 'Fridley, MN';
+      userProfile.profileCompleted = true;
+
+      const mGoal = parseFloat(document.getElementById('profileMonthlyGoalInput').value);
+      const dGoal = parseFloat(document.getElementById('profileDailyGoalInput').value);
+      if (!isNaN(mGoal) && mGoal >= 0) settings.monthlyGoal = mGoal;
+      if (!isNaN(dGoal) && dGoal >= 0) settings.dailyGoal = dGoal;
+
+      applyProfileToUI();
+      applySettingsToUI();
+      saveToStorage();
+      renderAll();
+      closeProfileModal();
+      showToast('Associate profile & goals updated!', 'success');
+    }
+
+    // =========================================================================
+    // TABS & KPI DASHBOARD RENDERING
+    // =========================================================================
+    function switchTab(tabName) {
+      const tabs = ['orders', 'pipeline', 'calendar', 'tasks'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const panel = document.getElementById(`${t}TabPanel`);
+        const isActive = t === tabName;
+        if (btn) {
+          btn.className = `${isActive ? 'tab-active' : 'tab-inactive'} py-4 px-1 text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition`;
+        }
+        if (panel) {
+          panel.classList.toggle('hidden', !isActive);
+        }
+      });
+      if (tabName === 'calendar') renderCalendarTab();
+      if (tabName === 'tasks') renderTasksTab();
+    }
+
+    function renderAll() {
+      renderDashboardKPIs();
+      renderOrdersTable();
+      renderPipelineTable();
+      renderCalendarTab();
+      renderTasksTab();
+      renderQuickTasksBanner();
+    }
+
+    function renderDashboardKPIs() {
       const activeDate = settings.activeDate || getLocalTodayISO();
-      const activeMonth = activeDate.slice(0, 7);
-      const monthlyTarget = Number(settings.monthlyGoal) || 100000;
-      const dailyTarget = Number(settings.dailyGoal) || 5000;
+      const activeMonthPrefix = activeDate.slice(0, 7);
 
       const validOrders = orders.filter(o => o.status !== 'Cancelled');
-      const paidOrders = validOrders.filter(o => Boolean(o.paidInFull));
+      const paidOrders = validOrders.filter(o => o.paidInFull);
+      const mtdPaidOrders = paidOrders.filter(o => (o.orderDate || '').startsWith(activeMonthPrefix));
+      const dailyPaidOrders = paidOrders.filter(o => o.orderDate === activeDate);
 
-      const mtdPaidOrders = paidOrders.filter(o => String(o.orderDate || '').startsWith(activeMonth));
-      const dailyPaidOrders = paidOrders.filter(o => String(o.orderDate || '') === activeDate);
+      const mtdGoalSales = mtdPaidOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const dailyGoalSales = dailyPaidOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
 
-      const mtdSales = mtdPaidOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
-      const dailySales = dailyPaidOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const monthlyTarget = Number(settings.monthlyGoal) || 100000;
+      const dailyTarget = Number(settings.dailyGoal) || 5000;
+      const mPct = monthlyTarget > 0 ? Math.min(100, (mtdGoalSales / monthlyTarget) * 100) : 0;
+      const dPct = dailyTarget > 0 ? Math.min(100, (dailyGoalSales / dailyTarget) * 100) : 0;
 
-      const mtdPct = monthlyTarget > 0 ? Math.min(100, (mtdSales / monthlyTarget) * 100) : 0;
-      const dailyPct = dailyTarget > 0 ? Math.min(100, (dailySales / dailyTarget) * 100) : 0;
+      document.getElementById('monthlyPeriodLabel').textContent = `Month ${activeMonthPrefix} (Paid in Full ✓)`;
+      document.getElementById('mtdSalesDisplay').textContent = formatCurrency(mtdGoalSales);
+      document.getElementById('monthlyPctBadge').textContent = `${(monthlyTarget > 0 ? (mtdGoalSales / monthlyTarget) * 100 : 0).toFixed(1)}%`;
+      document.getElementById('monthlyProgressBar').style.width = `${mPct}%`;
+      document.getElementById('monthlyRemainingText').textContent = mtdGoalSales >= monthlyTarget
+        ? `Goal exceeded by ${formatCurrency(mtdGoalSales - monthlyTarget)}!`
+        : `${formatCurrency(monthlyTarget - mtdGoalSales)} remaining to target`;
 
-      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-      setTxt('monthlyPeriodLabel', `${activeMonth} (Paid in Full ✓)`);
-      setTxt('mtdSalesDisplay', formatCurrency(mtdSales));
-      setTxt('monthlyPctBadge', `${(monthlyTarget > 0 ? (mtdSales / monthlyTarget) * 100 : 0).toFixed(1)}%`);
-      setTxt('monthlyRemainingText', `${formatCurrency(Math.max(0, monthlyTarget - mtdSales))} remaining to target`);
-      const mBar = document.getElementById('monthlyProgressBar');
-      if (mBar) mBar.style.width = `${mtdPct}%`;
+      document.getElementById('dailyDateLabel').textContent = `Active Date: ${activeDate}`;
+      document.getElementById('dailySalesDisplay').textContent = formatCurrency(dailyGoalSales);
+      document.getElementById('dailyOrdersCountLabel').textContent = `(${dailyPaidOrders.length} paid order${dailyPaidOrders.length === 1 ? '' : 's'})`;
+      document.getElementById('dailyPctBadge').textContent = `${(dailyTarget > 0 ? (dailyGoalSales / dailyTarget) * 100 : 0).toFixed(1)}%`;
+      document.getElementById('dailyProgressBar').style.width = `${dPct}%`;
+      document.getElementById('dailyRemainingText').textContent = dailyGoalSales >= dailyTarget
+        ? `Daily target exceeded by ${formatCurrency(dailyGoalSales - dailyTarget)}!`
+        : `${formatCurrency(dailyTarget - dailyGoalSales)} remaining today`;
 
-      setTxt('dailyDateLabel', `Selected Date: ${activeDate}`);
-      setTxt('dailySalesDisplay', formatCurrency(dailySales));
-      setTxt('dailyOrdersCountLabel', `(${dailyPaidOrders.length} paid order${dailyPaidOrders.length === 1 ? '' : 's'})`);
-      setTxt('dailyPctBadge', `${(dailyTarget > 0 ? (dailySales / dailyTarget) * 100 : 0).toFixed(1)}%`);
-      setTxt('dailyRemainingText', `${formatCurrency(Math.max(0, dailyTarget - dailySales))} remaining today`);
-      const dBar = document.getElementById('dailyProgressBar');
-      if (dBar) dBar.style.width = `${dailyPct}%`;
+      // Month-scoped KPI tiles
+      const monthOrders = validOrders.filter(o => (o.orderDate || '').startsWith(activeMonthPrefix));
+      const monthPaid = monthOrders.filter(o => o.paidInFull);
+      const totalGoalVol = monthPaid.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const grandTotal = monthPaid.reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
+      const delivTotal = monthOrders.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
+      const delivPaid = monthPaid.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
+      const protTotal = monthOrders.reduce((s, o) => s + (Number(o.protectionPlan) || 0), 0);
+      const protOrdersCount = monthOrders.filter(o => (Number(o.protectionPlan) || 0) > 0).length;
+      const attachRate = monthOrders.length ? Math.round((protOrdersCount / monthOrders.length) * 100) : 0;
+      const taxTotal = monthPaid.reduce((s, o) => s + (Number(o.taxAmount) || 0), 0);
+      const avgTicket = monthPaid.length ? totalGoalVol / monthPaid.length : 0;
 
-      const totalGoalVol = validOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
-      const totalGrandVol = validOrders.reduce((s, o) => s + (Number(o.totalCost) || 0), 0);
-      const totalDelivery = validOrders.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
-      const paidDelivery = paidOrders.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
-      const totalProtection = validOrders.reduce((s, o) => s + (Number(o.protectionPlan) || 0), 0);
-      const protCount = validOrders.filter(o => (Number(o.protectionPlan) || 0) > 0).length;
-      const totalTax = validOrders.reduce((s, o) => s + (Number(o.taxAmount) || 0), 0);
-      const avgTicket = validOrders.length > 0 ? totalGoalVol / validOrders.length : 0;
-
-      const activeLeads = pipeline.filter(l => !['Converted', 'Lost'].includes(l.status));
+      const activeLeads = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
       const pipelineVal = activeLeads.reduce((s, l) => s + (Number(l.budget) || 0), 0);
       const convertedCount = pipeline.filter(l => l.status === 'Converted').length;
 
-      setTxt('kpiTotalOrders', String(validOrders.length));
-      setTxt('kpiPaidOrdersSub', `${paidOrders.length} paid in full`);
-      setTxt('kpiGoalRevenue', formatCurrency(totalGoalVol));
-      setTxt('kpiGrandTotalSub', `Grand: ${formatCurrency(totalGrandVol)}`);
-      setTxt('kpiDeliveryTotal', formatCurrency(totalDelivery));
-      setTxt('kpiDeliveryPaidSub', `${formatCurrency(paidDelivery)} paid`);
-      setTxt('kpiProtectionTotal', formatCurrency(totalProtection));
-      setTxt('kpiProtectionAttachSub', `${validOrders.length ? Math.round((protCount / validOrders.length) * 100) : 0}% attach rate`);
-      setTxt('kpiTaxTotal', formatCurrency(totalTax));
-      setTxt('kpiAvgOrder', formatCurrency(avgTicket));
-      setTxt('kpiActiveLeads', String(activeLeads.length));
-      setTxt('kpiPipelineSub', `${formatCurrency(pipelineVal)} pipeline`);
-      setTxt('kpiConversions', String(convertedCount));
+      document.getElementById('kpiTotalOrders').textContent = monthOrders.length;
+      document.getElementById('kpiPaidOrdersSub').textContent = `${monthPaid.length} paid in full`;
+      document.getElementById('kpiGoalRevenue').textContent = formatCurrency(totalGoalVol);
+      document.getElementById('kpiGrandTotalSub').textContent = `Grand: ${formatCurrency(grandTotal)}`;
+      document.getElementById('kpiDeliveryTotal').textContent = formatCurrency(delivTotal);
+      document.getElementById('kpiDeliveryPaidSub').textContent = `${formatCurrency(delivPaid)} paid`;
+      document.getElementById('kpiProtectionTotal').textContent = formatCurrency(protTotal);
+      document.getElementById('kpiProtectionAttachSub').textContent = `${attachRate}% attach rate`;
+      document.getElementById('kpiTaxTotal').textContent = formatCurrency(taxTotal);
+      document.getElementById('kpiAvgOrder').textContent = formatCurrency(avgTicket);
+      document.getElementById('kpiActiveLeads').textContent = activeLeads.length;
+      document.getElementById('kpiPipelineSub').textContent = `${formatCurrency(pipelineVal)} pipeline`;
+      document.getElementById('kpiConversions').textContent = convertedCount;
+
+      document.getElementById('tabOrdersBadge').textContent = orders.length;
+      document.getElementById('tabPipelineBadge').textContent = pipeline.length;
+      const scheduledDeliveries = orders.filter(o => /^\d{4}-\d{2}-\d{2}$/.test((o.deliveryDate || '').trim()) && o.status !== 'Cancelled');
+      document.getElementById('tabCalendarBadge').textContent = scheduledDeliveries.length;
+      const openTasksCount = tasks.filter(t => !t.completed).length;
+      document.getElementById('tabTasksBadge').textContent = openTasksCount;
+      document.getElementById('headerTasksCountBadge').textContent = openTasksCount;
+      document.getElementById('bannerOpenCountText').textContent = `${openTasksCount} open`;
     }
 
     // =========================================================================
-    // SALES ORDERS TABLE & CRUD
+    // PERIOD FILTER HELPERS (DAY, WEEK, MONTH, LAST MONTH, YEAR, CUSTOM)
     // =========================================================================
-    function setOrderPeriodFilter(periodKey) {
-      orderPeriodFilter = periodKey || 'ALL';
+    function matchesDatePeriod(dateStr, period, startInputId, endInputId) {
+      if (period === 'ALL') return true;
+      const clean = (dateStr || '').trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+
+      const refStr = settings.activeDate || getLocalTodayISO();
+      const refDate = new Date(`${refStr}T00:00:00`);
+      const targetDate = new Date(`${clean}T00:00:00`);
+
+      if (period === 'DAY') {
+        return clean === refStr;
+      }
+      if (period === 'WEEK') {
+        const dayOfWeek = refDate.getDay();
+        const weekStart = new Date(refDate);
+        weekStart.setDate(refDate.getDate() - dayOfWeek);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+        return targetDate >= weekStart && targetDate <= weekEnd;
+      }
+      if (period === 'MONTH') {
+        return clean.slice(0, 7) === refStr.slice(0, 7);
+      }
+      if (period === 'LAST_MONTH') {
+        const prev = new Date(refDate.getFullYear(), refDate.getMonth() - 1, 1);
+        const prevPrefix = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+        return clean.startsWith(prevPrefix);
+      }
+      if (period === 'YEAR') {
+        return clean.slice(0, 4) === refStr.slice(0, 4);
+      }
+      if (period === 'CUSTOM') {
+        const sVal = document.getElementById(startInputId)?.value;
+        const eVal = document.getElementById(endInputId)?.value;
+        if (sVal && clean < sVal) return false;
+        if (eVal && clean > eVal) return false;
+        return true;
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // TAB 1: SALES ORDERS TABLE, FILTERING, SORTING & CRUD MODAL
+    // =========================================================================
+    function setOrderPeriodFilter(period) {
+      orderPeriodFilter = period;
       document.querySelectorAll('.order-period-btn').forEach(btn => {
-        const active = btn.getAttribute('data-period') === orderPeriodFilter;
-        btn.classList.toggle('bg-[#1E3A5F]', active);
-        btn.classList.toggle('text-white', active);
-        btn.classList.toggle('text-slate-600', !active);
-        btn.classList.toggle('hover:bg-slate-100', !active);
+        const active = btn.dataset.period === period;
+        btn.className = `order-period-btn px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+          active ? 'bg-[#1E3A5F] text-white' : 'text-slate-600 hover:bg-slate-100'
+        }`;
       });
-      const customBox = document.getElementById('orderCustomDateRangeBox');
-      if (customBox) customBox.classList.toggle('hidden', orderPeriodFilter !== 'CUSTOM');
+      document.getElementById('orderCustomDateRangeBox')?.classList.toggle('hidden', period !== 'CUSTOM');
       renderOrdersTable();
     }
 
     function handleOrderSortDropdown(val) {
-      const [key, dir] = String(val || 'orderDate:desc').split(':');
-      sortState = { key: key || 'orderDate', dir: dir || 'desc' };
+      const [field, dir] = val.split(':');
+      orderSortField = field || 'orderDate';
+      orderSortDir = dir || 'desc';
       renderOrdersTable();
     }
 
-    function toggleOrderSort(key) {
-      if (sortState.key === key) {
-        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+    function toggleOrderSort(field) {
+      if (orderSortField === field) {
+        orderSortDir = orderSortDir === 'asc' ? 'desc' : 'asc';
       } else {
-        sortState = { key, dir: key === 'orderDate' ? 'desc' : 'asc' };
+        orderSortField = field;
+        orderSortDir = field === 'customerName' ? 'asc' : 'desc';
       }
       const sel = document.getElementById('orderSortSelect');
-      if (sel) {
-        const optVal = `${sortState.key}:${sortState.dir}`;
-        if ([...sel.options].some(o => o.value === optVal)) sel.value = optVal;
-      }
+      if (sel) sel.value = `${orderSortField}:${orderSortDir}`;
       renderOrdersTable();
     }
 
@@ -2885,89 +2433,100 @@
       const emptyEl = document.getElementById('ordersEmptyState');
       if (!tbody) return;
 
-      const query = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
+      const query = (document.getElementById('orderSearchInput')?.value || '').toLowerCase().trim();
       const statusFilter = document.getElementById('orderStatusFilter')?.value || 'ALL';
       const payFilter = document.getElementById('orderPaymentFilter')?.value || 'ALL';
-      const bounds = getDateBoundsForPeriod(orderPeriodFilter, 'orderStartDateInput', 'orderEndDateInput');
 
-      const filtered = orders
-        .filter(o => {
-          if (orderPeriodFilter !== 'ALL' && !matchesDateBounds(o.orderDate, bounds)) return false;
-          if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
-          if (payFilter === 'PAID' && !o.paidInFull) return false;
-          if (payFilter === 'DUE' && o.paidInFull) return false;
-          if (!query) return true;
-          const blob = `${o.orderNumber} ${o.customerName} ${o.phone} ${o.email} ${o.address} ${o.itemsPurchased} ${o.deliveryDate} ${o.deliveryMethod}`.toLowerCase();
-          return blob.includes(query);
-        })
-        .sort((a, b) => {
-          const dir = sortState.dir === 'asc' ? 1 : -1;
-          const k = sortState.key;
-          if (k === 'totalCost') return ((Number(a.totalCost) || 0) - (Number(b.totalCost) || 0)) * dir;
-          return String(a[k] || '').localeCompare(String(b[k] || '')) * dir;
-        });
+      let filtered = orders.filter(o => {
+        if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+        if (payFilter === 'PAID' && !o.paidInFull) return false;
+        if (payFilter === 'DUE' && o.paidInFull) return false;
+        if (!matchesDatePeriod(o.orderDate, orderPeriodFilter, 'orderStartDateInput', 'orderEndDateInput')) return false;
+        if (query) {
+          const blob = `${o.orderNumber} ${o.customerName} ${o.phone} ${o.email} ${o.address} ${o.itemsPurchased}`.toLowerCase();
+          if (!blob.includes(query)) return false;
+        }
+        return true;
+      });
 
-      const periodSummaryEl = document.getElementById('orderPeriodSummaryPill');
-      if (periodSummaryEl) {
-        const periodGoalSum = filtered
-          .filter(o => o.status !== 'Cancelled')
-          .reduce((sum, o) => sum + getOrderGoalEligibleTotal(o), 0);
-        periodSummaryEl.textContent = `${bounds.label}: ${filtered.length} order${filtered.length === 1 ? '' : 's'} (${formatCurrency(periodGoalSum)} goal vol.)`;
+      filtered.sort((a, b) => {
+        let va = a[orderSortField] ?? '';
+        let vb = b[orderSortField] ?? '';
+        if (orderSortField === 'totalCost') {
+          va = Number(va) || 0;
+          vb = Number(vb) || 0;
+        } else {
+          va = String(va).toLowerCase();
+          vb = String(vb).toLowerCase();
+        }
+        if (va < vb) return orderSortDir === 'asc' ? -1 : 1;
+        if (va > vb) return orderSortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      const periodGoalSum = filtered
+        .filter(o => o.paidInFull && o.status !== 'Cancelled')
+        .reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const pill = document.getElementById('orderPeriodSummaryPill');
+      if (pill) {
+        pill.textContent = `Showing ${filtered.length} order${filtered.length === 1 ? '' : 's'} • Paid Goal Credit: ${formatCurrency(periodGoalSum)}`;
       }
 
-      if (emptyEl) emptyEl.classList.toggle('hidden', filtered.length > 0);
-      if (filtered.length === 0) {
+      if (!filtered.length) {
         tbody.innerHTML = '';
+        emptyEl?.classList.remove('hidden');
         return;
       }
+      emptyEl?.classList.add('hidden');
 
-      const statusBadge = st => {
-        const map = {
-          Confirmed: 'bg-blue-50 text-blue-800 border-blue-200',
-          Scheduled: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-          Delivered: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-          Pending: 'bg-amber-50 text-amber-800 border-amber-200',
-          Cancelled: 'bg-rose-50 text-rose-700 border-rose-200'
-        };
-        return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${map[st] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHTML(st || 'Confirmed')}</span>`;
+      const statusStyles = {
+        Pending: 'bg-amber-50 text-amber-800 border-amber-200',
+        Confirmed: 'bg-blue-50 text-blue-800 border-blue-200',
+        Scheduled: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+        Delivered: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        Cancelled: 'bg-rose-50 text-rose-800 border-rose-200'
       };
 
       tbody.innerHTML = filtered.map(o => {
         const goalCredit = getOrderGoalEligibleTotal(o);
         return `
           <tr class="hover:bg-slate-50/90 transition">
-            <td class="px-3.5 py-3 whitespace-nowrap">
-              <div class="font-mono font-bold text-[#1E3A5F]">${escapeHTML(o.orderNumber)}</div>
-              ${o.isSplit ? '<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-purple-100 text-purple-800">50/50 Split</span>' : ''}
+            <td class="px-3.5 py-3 font-mono font-bold text-[#1E3A5F] whitespace-nowrap">
+              ${escapeHTML(o.orderNumber)}
+              ${o.isSplit ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-purple-100 text-purple-800 font-sans font-bold">50/50</span>` : ''}
             </td>
-            <td class="px-3.5 py-3 whitespace-nowrap text-slate-700 font-medium">${escapeHTML(o.orderDate || '')}</td>
-            <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(o.deliveryDate || 'When In')}</td>
+            <td class="px-3.5 py-3 whitespace-nowrap text-slate-700 font-medium">${escapeHTML(o.orderDate)}</td>
+            <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(o.deliveryDate || 'TBD')}</td>
             <td class="px-3.5 py-3 whitespace-nowrap text-xs font-semibold text-slate-600">${escapeHTML(o.deliveryMethod || 'Full-Service')}</td>
-            <td class="px-3.5 py-3 whitespace-nowrap font-bold text-slate-900">${escapeHTML(o.customerName)}</td>
-            <td class="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600">
+            <td class="px-3.5 py-3 font-bold text-slate-900 whitespace-nowrap">${escapeHTML(o.customerName)}</td>
+            <td class="px-3.5 py-3 text-xs text-slate-600">
               <div>${escapeHTML(o.phone || 'N/A')}</div>
-              ${o.email && o.email !== 'N/A' ? `<div class="text-[11px] text-slate-400">${escapeHTML(o.email)}</div>` : ''}
+              ${o.email && o.email !== 'N/A' ? `<div class="text-[11px] text-slate-400 truncate max-w-[150px]">${escapeHTML(o.email)}</div>` : ''}
             </td>
-            <td class="px-3.5 py-3 text-slate-700 max-w-[260px]">
-              <div class="line-clamp-2" title="${escapeHTML(o.itemsPurchased)}">${escapeHTML(o.itemsPurchased)}</div>
+            <td class="px-3.5 py-3 text-xs text-slate-700 max-w-xs">${escapeHTML(o.itemsPurchased)}</td>
+            <td class="px-3.5 py-3 text-right font-bold text-[#1E3A5F] whitespace-nowrap">${formatCurrency(goalCredit)}</td>
+            <td class="px-3.5 py-3 text-right font-extrabold text-slate-900 whitespace-nowrap">${formatCurrency(o.totalCost)}</td>
+            <td class="px-3.5 py-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusStyles[o.status] || 'bg-slate-100 text-slate-700 border-slate-200'}">
+                ${escapeHTML(o.status || 'Confirmed')}
+              </span>
             </td>
-            <td class="px-3.5 py-3 text-right whitespace-nowrap font-bold text-[#1E3A5F]">${formatCurrency(goalCredit)}</td>
-            <td class="px-3.5 py-3 text-right whitespace-nowrap font-extrabold text-slate-900">${formatCurrency(o.totalCost)}</td>
-            <td class="px-3.5 py-3 whitespace-nowrap">${statusBadge(o.status)}</td>
             <td class="px-3.5 py-3 text-center whitespace-nowrap">
-              <button onclick="toggleOrderPaid('${o.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${o.paidInFull ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'}" title="Toggle Paid in Full status">
-                ${o.paidInFull ? '✓ Paid' : '— Due'}
+              <button onclick="toggleOrderPaidStatus('${o.id}')" title="Toggle Paid in Full" class="w-7 h-7 rounded-lg inline-flex items-center justify-center font-bold text-xs transition cursor-pointer ${
+                o.paidInFull ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+              }">
+                ${o.paidInFull ? '✓' : '—'}
               </button>
             </td>
             <td class="px-3.5 py-3 text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1">
-                <button onclick="openQuoteGeneratorFromOrder('${o.id}')" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer" title="Generate Customer Quote">
+                <button onclick="openQuoteGeneratorFromOrder('${o.id}')" title="Generate Customer Quote" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
                   <i class="fa-solid fa-file-signature"></i>
                 </button>
-                <button onclick="openOrderModal('${o.id}')" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#1E3A5F] cursor-pointer" title="Edit Order">
-                  <i class="fa-solid fa-pen"></i>
+                <button onclick="openOrderModal('${o.id}')" title="Edit Order" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                  <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button onclick="deleteOrder('${o.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer" title="Delete Order">
+                <button onclick="deleteOrder('${o.id}')" title="Delete Order" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer">
                   <i class="fa-solid fa-trash"></i>
                 </button>
               </div>
@@ -2977,33 +2536,38 @@
       }).join('');
     }
 
-    function toggleOrderPaid(id) {
+    function toggleOrderPaidStatus(id) {
       const idx = orders.findIndex(o => o.id === id);
       if (idx === -1) return;
       orders[idx].paidInFull = !orders[idx].paidInFull;
       saveToStorage();
       renderAll();
+      showToast(`Marked order ${orders[idx].orderNumber} as ${orders[idx].paidInFull ? 'Paid in Full' : 'Balance Due'}`, 'info');
     }
 
     function deleteOrder(id) {
-      openConfirmModal('Delete Sales Order', 'Are you sure you want to permanently remove this sales order from your log?', () => {
-        orders = orders.filter(o => o.id !== id);
-        saveToStorage();
-        renderAll();
-        showToast('Sales order deleted.', 'info');
-      });
+      const o = orders.find(item => item.id === id);
+      if (!o) return;
+      openConfirmModal(
+        'Delete Sales Order',
+        `Delete sales order ${o.orderNumber} for ${o.customerName}?`,
+        () => {
+          orders = orders.filter(item => item.id !== id);
+          saveToStorage();
+          renderAll();
+          showToast(`Deleted order ${o.orderNumber}`, 'info');
+        }
+      );
     }
 
     function handleOrderNumberAutoDate(val) {
-      const digits = String(val || '').replace(/\D/g, '');
-      if (digits.length >= 4) {
-        const mm = parseInt(digits.slice(0, 2), 10);
-        const dd = parseInt(digits.slice(2, 4), 10);
-        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-          const baseYear = (settings.activeDate || getLocalTodayISO()).slice(0, 4);
-          const dateEl = document.getElementById('orderDateInput');
-          if (dateEl) dateEl.value = `${baseYear}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-        }
+      const cleaned = (val || '').trim();
+      if (/^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.test(cleaned)) {
+        const mm = cleaned.slice(0, 2);
+        const dd = cleaned.slice(2, 4);
+        const yyyy = (settings.activeDate || getLocalTodayISO()).slice(0, 4);
+        const dateEl = document.getElementById('orderDateInput');
+        if (dateEl) dateEl.value = `${yyyy}-${mm}-${dd}`;
       }
     }
 
@@ -3015,47 +2579,45 @@
       const isSplit = Boolean(document.getElementById('orderSplitCheckbox')?.checked);
 
       const goalEligible = sub + deliv + prot;
-      const grand = goalEligible + tax;
-      const credit = isSplit ? goalEligible * 0.5 : goalEligible;
+      const grandTotal = goalEligible + tax;
+      const creditVal = isSplit ? goalEligible * 0.5 : goalEligible;
 
       const goalEl = document.getElementById('orderGoalEligibleInput');
       const totEl = document.getElementById('orderTotalInput');
       const splitBox = document.getElementById('orderSplitPreviewBox');
       const splitAmt = document.getElementById('orderSplitCreditAmount');
 
-      if (goalEl) goalEl.value = goalEligible.toFixed(2);
-      if (totEl) totEl.value = grand.toFixed(2);
+      if (goalEl) goalEl.value = creditVal.toFixed(2);
+      if (totEl) totEl.value = grandTotal.toFixed(2);
       if (splitBox) splitBox.classList.toggle('hidden', !isSplit);
-      if (splitAmt) splitAmt.textContent = formatCurrency(credit);
+      if (splitAmt) splitAmt.textContent = formatCurrency(creditVal);
     }
 
     function openOrderModal(editId = null, prefill = null) {
       document.getElementById('orderForm')?.reset();
-      document.getElementById('orderEditId').value = '';
-      document.getElementById('orderFromLeadId').value = '';
+      document.getElementById('orderEditId').value = editId || '';
+      document.getElementById('orderFromLeadId').value = prefill?.fromLeadId || '';
 
       const existing = editId ? orders.find(o => o.id === editId) : null;
-      const src = existing || prefill || null;
+      const src = existing || prefill || {};
 
-      document.getElementById('orderModalTitle').textContent = existing ? `Edit Sales Order — ${existing.orderNumber}` : 'Add Sales Order';
-      document.getElementById('orderEditId').value = existing ? existing.id : '';
-      document.getElementById('orderFromLeadId').value = prefill?.fromLeadId || '';
-      document.getElementById('orderNumberInput').value = src?.orderNumber || '';
-      document.getElementById('orderDateInput').value = src?.orderDate || settings.activeDate || getLocalTodayISO();
-      document.getElementById('deliveryDateInput').value = src?.deliveryDate || 'When In';
-      document.getElementById('deliveryMethodInput').value = src?.deliveryMethod || 'Full-Service';
-      document.getElementById('orderCustomerInput').value = src?.customerName || '';
-      document.getElementById('orderPhoneInput').value = src?.phone && src.phone !== 'N/A' ? src.phone : '';
-      document.getElementById('orderEmailInput').value = src?.email && src.email !== 'N/A' ? src.email : '';
-      document.getElementById('orderAddressInput').value = src?.address && src.address !== 'N/A' ? src.address : '';
-      document.getElementById('orderItemsInput').value = src?.itemsPurchased || '';
-      document.getElementById('orderSubtotalInput').value = (Number(src?.subtotal) || 0).toFixed(2);
-      document.getElementById('orderDeliveryFeeInput').value = (Number(src?.deliveryFee) || 0).toFixed(2);
-      document.getElementById('orderProtectionInput').value = (Number(src?.protectionPlan) || 0).toFixed(2);
-      document.getElementById('orderTaxInput').value = (Number(src?.taxAmount) || 0).toFixed(2);
-      document.getElementById('orderStatusInput').value = src?.status || 'Confirmed';
-      document.getElementById('orderPaidCheckbox').checked = src ? Boolean(src.paidInFull) : true;
-      document.getElementById('orderSplitCheckbox').checked = Boolean(src?.isSplit);
+      document.getElementById('orderModalTitle').textContent = existing ? `Edit Sales Order (${existing.orderNumber})` : 'Add Sales Order';
+      document.getElementById('orderNumberInput').value = src.orderNumber || '';
+      document.getElementById('orderDateInput').value = src.orderDate || settings.activeDate || getLocalTodayISO();
+      document.getElementById('deliveryDateInput').value = src.deliveryDate || '';
+      document.getElementById('deliveryMethodInput').value = src.deliveryMethod || 'Full-Service';
+      document.getElementById('orderCustomerInput').value = src.customerName || '';
+      document.getElementById('orderPhoneInput').value = src.phone && src.phone !== 'N/A' ? src.phone : '';
+      document.getElementById('orderEmailInput').value = src.email && src.email !== 'N/A' ? src.email : '';
+      document.getElementById('orderAddressInput').value = src.address && src.address !== 'N/A' ? src.address : '';
+      document.getElementById('orderItemsInput').value = src.itemsPurchased || '';
+      document.getElementById('orderSubtotalInput').value = (Number(src.subtotal) || 0).toFixed(2);
+      document.getElementById('orderDeliveryFeeInput').value = (Number(src.deliveryFee) || 0).toFixed(2);
+      document.getElementById('orderProtectionInput').value = (Number(src.protectionPlan) || 0).toFixed(2);
+      document.getElementById('orderTaxInput').value = (Number(src.taxAmount) || 0).toFixed(2);
+      document.getElementById('orderStatusInput').value = src.status || 'Confirmed';
+      document.getElementById('orderPaidCheckbox').checked = src.paidInFull !== undefined ? Boolean(src.paidInFull) : true;
+      document.getElementById('orderSplitCheckbox').checked = Boolean(src.isSplit);
 
       recalcOrderTotal();
       document.getElementById('orderModal').classList.remove('hidden');
@@ -3065,52 +2627,54 @@
       document.getElementById('orderModal').classList.add('hidden');
     }
 
-    function persistOrderFromForm() {
-      const orderNumber = document.getElementById('orderNumberInput').value.trim().toUpperCase();
-      const customerName = document.getElementById('orderCustomerInput').value.trim();
-      const itemsPurchased = document.getElementById('orderItemsInput').value.trim();
-      if (!orderNumber || !customerName || !itemsPurchased) {
-        showToast('Please fill in Order #, Customer Name, and Items Purchased.', 'warning');
-        return false;
-      }
+    function buildOrderPayloadFromForm() {
+      const subtotal = parseFloat(document.getElementById('orderSubtotalInput').value) || 0;
+      const deliveryFee = parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0;
+      const protectionPlan = parseFloat(document.getElementById('orderProtectionInput').value) || 0;
+      const taxAmount = parseFloat(document.getElementById('orderTaxInput').value) || 0;
+      const totalCost = Number((subtotal + deliveryFee + protectionPlan + taxAmount).toFixed(2));
 
-      const subtotal = Number((parseFloat(document.getElementById('orderSubtotalInput').value) || 0).toFixed(2));
-      const deliveryFee = Number((parseFloat(document.getElementById('orderDeliveryFeeInput').value) || 0).toFixed(2));
-      const protectionPlan = Number((parseFloat(document.getElementById('orderProtectionInput').value) || 0).toFixed(2));
-      const taxAmount = Number((parseFloat(document.getElementById('orderTaxInput').value) || 0).toFixed(2));
-      const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan).toFixed(2));
-      const totalCost = Number((goalEligibleCost + taxAmount).toFixed(2));
-      const editId = document.getElementById('orderEditId').value;
-      const fromLeadId = document.getElementById('orderFromLeadId').value;
-
-      const payload = {
-        id: editId || `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        orderNumber,
+      return {
+        orderNumber: document.getElementById('orderNumberInput').value.trim().toUpperCase(),
         orderDate: document.getElementById('orderDateInput').value || settings.activeDate || getLocalTodayISO(),
-        deliveryDate: cleanDeliveryDateValue(document.getElementById('deliveryDateInput').value),
+        deliveryDate: document.getElementById('deliveryDateInput').value.trim() || 'When In',
         deliveryMethod: document.getElementById('deliveryMethodInput').value || 'Full-Service',
-        customerName,
+        customerName: document.getElementById('orderCustomerInput').value.trim(),
         phone: cleanNA(document.getElementById('orderPhoneInput').value),
         email: cleanNA(document.getElementById('orderEmailInput').value),
         address: cleanNA(document.getElementById('orderAddressInput').value),
-        itemsPurchased,
+        itemsPurchased: document.getElementById('orderItemsInput').value.trim(),
         subtotal,
         deliveryFee,
         protectionPlan,
         taxAmount,
-        goalEligibleCost,
         totalCost,
         status: document.getElementById('orderStatusInput').value || 'Confirmed',
         paidInFull: Boolean(document.getElementById('orderPaidCheckbox').checked),
-        isSplit: Boolean(document.getElementById('orderSplitCheckbox').checked),
-        createdAt: new Date().toISOString()
+        isSplit: Boolean(document.getElementById('orderSplitCheckbox').checked)
       };
+    }
+
+    function commitOrderFormData(keepOpen = false) {
+      const editId = document.getElementById('orderEditId').value;
+      const fromLeadId = document.getElementById('orderFromLeadId').value;
+      const payload = buildOrderPayloadFromForm();
+
+      if (!payload.orderNumber || !payload.customerName || !payload.itemsPurchased) {
+        showToast('Please fill in Order #, Customer Name, and Items.', 'warning');
+        return false;
+      }
 
       if (editId) {
         const idx = orders.findIndex(o => o.id === editId);
         if (idx !== -1) orders[idx] = { ...orders[idx], ...payload };
+        showToast(`Updated order ${payload.orderNumber}`, 'success');
       } else {
-        orders.unshift(payload);
+        orders.unshift({
+          id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          ...payload
+        });
+        showToast(`Added sales order ${payload.orderNumber}!`, 'success');
       }
 
       if (fromLeadId) {
@@ -3123,56 +2687,55 @@
 
       saveToStorage();
       renderAll();
+
+      if (keepOpen) {
+        openOrderModal();
+      } else {
+        closeOrderModal();
+      }
       return true;
     }
 
     function saveOrderForm(e) {
       e.preventDefault();
-      if (!persistOrderFromForm()) return;
-      closeOrderModal();
-      showToast('Sales order saved!', 'success');
+      commitOrderFormData(false);
     }
 
     function saveOrderAndAddAnother() {
-      if (!persistOrderFromForm()) return;
-      showToast('Sales order saved! Ready for next entry.', 'success');
-      openOrderModal();
+      commitOrderFormData(true);
     }
 
     // =========================================================================
-    // CUSTOMER PIPELINE TABLE & CRUD
+    // TAB 2: CUSTOMER PIPELINE TABLE, FILTERING, SORTING & CRUD MODAL
     // =========================================================================
-    function setPipelinePeriodFilter(periodKey) {
-      pipelinePeriodFilter = periodKey || 'ALL';
+    function setPipelinePeriodFilter(period) {
+      pipelinePeriodFilter = period;
       document.querySelectorAll('.pipeline-period-btn').forEach(btn => {
-        const active = btn.getAttribute('data-period') === pipelinePeriodFilter;
-        btn.classList.toggle('bg-[#2B547E]', active);
-        btn.classList.toggle('text-white', active);
-        btn.classList.toggle('text-slate-600', !active);
-        btn.classList.toggle('hover:bg-slate-100', !active);
+        const active = btn.dataset.period === period;
+        btn.className = `pipeline-period-btn px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+          active ? 'bg-[#2B547E] text-white' : 'text-slate-600 hover:bg-slate-100'
+        }`;
       });
-      const customBox = document.getElementById('pipelineCustomDateRangeBox');
-      if (customBox) customBox.classList.toggle('hidden', pipelinePeriodFilter !== 'CUSTOM');
+      document.getElementById('pipelineCustomDateRangeBox')?.classList.toggle('hidden', period !== 'CUSTOM');
       renderPipelineTable();
     }
 
     function handlePipelineSortDropdown(val) {
-      const [key, dir] = String(val || 'lastInteraction:desc').split(':');
-      pipelineSortState = { key: key || 'lastInteraction', dir: dir || 'desc' };
+      const [field, dir] = val.split(':');
+      pipelineSortField = field || 'lastInteraction';
+      pipelineSortDir = dir || 'desc';
       renderPipelineTable();
     }
 
-    function togglePipelineSort(key) {
-      if (pipelineSortState.key === key) {
-        pipelineSortState.dir = pipelineSortState.dir === 'asc' ? 'desc' : 'asc';
+    function togglePipelineSort(field) {
+      if (pipelineSortField === field) {
+        pipelineSortDir = pipelineSortDir === 'asc' ? 'desc' : 'asc';
       } else {
-        pipelineSortState = { key, dir: key === 'lastInteraction' || key === 'budget' ? 'desc' : 'asc' };
+        pipelineSortField = field;
+        pipelineSortDir = field === 'name' ? 'asc' : 'desc';
       }
       const sel = document.getElementById('pipelineSortSelect');
-      if (sel) {
-        const optVal = `${pipelineSortState.key}:${pipelineSortState.dir}`;
-        if ([...sel.options].some(o => o.value === optVal)) sel.value = optVal;
-      }
+      if (sel) sel.value = `${pipelineSortField}:${pipelineSortDir}`;
       renderPipelineTable();
     }
 
@@ -3181,74 +2744,92 @@
       const emptyEl = document.getElementById('pipelineEmptyState');
       if (!tbody) return;
 
-      const query = (document.getElementById('pipelineSearchInput')?.value || '').trim().toLowerCase();
+      const query = (document.getElementById('pipelineSearchInput')?.value || '').toLowerCase().trim();
       const stageFilter = document.getElementById('pipelineStatusFilter')?.value || 'ALL';
       const contactedFilter = document.getElementById('pipelineContactedFilter')?.value || 'ALL';
-      const bounds = getDateBoundsForPeriod(pipelinePeriodFilter, 'pipelineStartDateInput', 'pipelineEndDateInput');
 
-      const filtered = pipeline
-        .filter(l => {
-          if (pipelinePeriodFilter !== 'ALL' && !matchesDateBounds(l.lastInteraction, bounds)) return false;
-          if (stageFilter !== 'ALL' && l.status !== stageFilter) return false;
-          if (contactedFilter === 'YES' && !l.contacted) return false;
-          if (contactedFilter === 'NO' && l.contacted) return false;
-          if (!query) return true;
+      let filtered = pipeline.filter(l => {
+        if (stageFilter !== 'ALL' && l.status !== stageFilter) return false;
+        if (contactedFilter === 'YES' && !l.contacted) return false;
+        if (contactedFilter === 'NO' && l.contacted) return false;
+        if (!matchesDatePeriod(l.lastInteraction, pipelinePeriodFilter, 'pipelineStartDateInput', 'pipelineEndDateInput')) return false;
+        if (query) {
           const blob = `${l.name} ${l.phone} ${l.email} ${l.address} ${l.interest} ${l.notes}`.toLowerCase();
-          return blob.includes(query);
-        })
-        .sort((a, b) => {
-          const dir = pipelineSortState.dir === 'asc' ? 1 : -1;
-          const k = pipelineSortState.key;
-          if (k === 'budget') return ((Number(a.budget) || 0) - (Number(b.budget) || 0)) * dir;
-          return String(a[k] || '').localeCompare(String(b[k] || '')) * dir;
-        });
+          if (!blob.includes(query)) return false;
+        }
+        return true;
+      });
 
-      const periodSummaryEl = document.getElementById('pipelinePeriodSummaryPill');
-      if (periodSummaryEl) {
-        const quoteSum = filtered.reduce((sum, l) => sum + (Number(l.budget) || 0), 0);
-        periodSummaryEl.textContent = `${bounds.label}: ${filtered.length} lead${filtered.length === 1 ? '' : 's'} (${formatCurrency(quoteSum)} quote val.)`;
+      filtered.sort((a, b) => {
+        let va = a[pipelineSortField] ?? '';
+        let vb = b[pipelineSortField] ?? '';
+        if (pipelineSortField === 'budget') {
+          va = Number(va) || 0;
+          vb = Number(vb) || 0;
+        } else {
+          va = String(va).toLowerCase();
+          vb = String(vb).toLowerCase();
+        }
+        if (va < vb) return pipelineSortDir === 'asc' ? -1 : 1;
+        if (va > vb) return pipelineSortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      const pipeSum = filtered.reduce((s, l) => s + (Number(l.budget) || 0), 0);
+      const pill = document.getElementById('pipelinePeriodSummaryPill');
+      if (pill) {
+        pill.textContent = `Showing ${filtered.length} lead${filtered.length === 1 ? '' : 's'} • Est. Value: ${formatCurrency(pipeSum)}`;
       }
 
-      if (emptyEl) emptyEl.classList.toggle('hidden', filtered.length > 0);
-      if (filtered.length === 0) {
+      if (!filtered.length) {
         tbody.innerHTML = '';
+        emptyEl?.classList.remove('hidden');
         return;
       }
+      emptyEl?.classList.add('hidden');
+
+      const stageColors = {
+        Prospect: 'bg-sky-50 text-sky-800 border-sky-200',
+        'Following Up': 'bg-amber-50 text-amber-800 border-amber-200',
+        'Quote Sent': 'bg-indigo-50 text-indigo-800 border-indigo-200',
+        Converted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        Lost: 'bg-slate-100 text-slate-600 border-slate-300'
+      };
 
       tbody.innerHTML = filtered.map(l => `
         <tr class="hover:bg-slate-50/90 transition">
           <td class="px-3.5 py-3 font-bold text-slate-900 whitespace-nowrap">${escapeHTML(l.name)}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escapeHTML(l.phone || 'N/A')}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(l.email || 'N/A')}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(l.address || 'N/A')}</td>
-          <td class="px-3.5 py-3 text-slate-700 max-w-[240px]">
-            <div class="line-clamp-2" title="${escapeHTML(l.interest)}">${escapeHTML(l.interest)}</div>
-          </td>
-          <td class="px-3.5 py-3 text-right font-extrabold text-[#1E3A5F] whitespace-nowrap">${formatCurrency(l.budget || 0)}</td>
-          <td class="px-3.5 py-3 whitespace-nowrap text-slate-600">${escapeHTML(l.lastInteraction || '')}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-xs text-slate-700">${escapeHTML(l.phone || 'N/A')}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600">${escapeHTML(l.email || 'N/A')}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600">${escapeHTML(l.address || 'N/A')}</td>
+          <td class="px-3.5 py-3 text-xs text-slate-800 font-medium max-w-xs">${escapeHTML(l.interest)}</td>
+          <td class="px-3.5 py-3 text-right font-extrabold text-[#1E3A5F] whitespace-nowrap">${formatCurrency(l.budget)}</td>
+          <td class="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600">${escapeHTML(l.lastInteraction || '—')}</td>
           <td class="px-3.5 py-3 whitespace-nowrap">
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#1E3A5F] border border-blue-200">${escapeHTML(l.status || 'Prospect')}</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${stageColors[l.status] || stageColors.Prospect}">
+              ${escapeHTML(l.status || 'Prospect')}
+            </span>
           </td>
-          <td class="px-3.5 py-3 text-slate-600 max-w-[220px]">
-            <div class="line-clamp-2" title="${escapeHTML(l.notes || '')}">${escapeHTML(l.notes || '—')}</div>
-          </td>
+          <td class="px-3.5 py-3 text-xs text-slate-600 max-w-xs">${escapeHTML(l.notes || '—')}</td>
           <td class="px-3.5 py-3 text-center whitespace-nowrap">
-            <button onclick="toggleLeadContacted('${l.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${l.contacted ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
-              ${l.contacted ? '✓ Yes' : '— No'}
+            <button onclick="toggleLeadContacted('${l.id}')" title="Toggle Contacted Status" class="w-7 h-7 rounded-lg inline-flex items-center justify-center font-bold text-xs transition cursor-pointer ${
+              l.contacted ? 'bg-blue-100 text-[#1E3A5F] hover:bg-blue-200' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+            }">
+              ${l.contacted ? '✓' : '—'}
             </button>
           </td>
           <td class="px-3.5 py-3 text-right whitespace-nowrap">
             <div class="inline-flex items-center gap-1">
-              <button onclick="openQuoteGeneratorFromLead('${l.id}')" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer" title="Generate Customer Quote">
+              <button onclick="openQuoteGeneratorFromLead('${l.id}')" title="Create / Print Quote" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
                 <i class="fa-solid fa-file-signature"></i>
               </button>
-              <button onclick="convertLeadToOrder('${l.id}')" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer" title="Convert Lead to Sales Order">
+              <button onclick="convertLeadToOrder('${l.id}')" title="Convert Lead to Sales Order" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition cursor-pointer">
                 <i class="fa-solid fa-cart-plus"></i>
               </button>
-              <button onclick="openLeadModal('${l.id}')" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer" title="Edit Lead">
-                <i class="fa-solid fa-pen"></i>
+              <button onclick="openLeadModal('${l.id}')" title="Edit Lead" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <button onclick="deleteLead('${l.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer" title="Delete Lead">
+              <button onclick="deleteLead('${l.id}')" title="Delete Lead" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </div>
@@ -3258,53 +2839,59 @@
     }
 
     function toggleLeadContacted(id) {
-      const lead = pipeline.find(l => l.id === id);
-      if (!lead) return;
-      lead.contacted = !lead.contacted;
+      const idx = pipeline.findIndex(l => l.id === id);
+      if (idx === -1) return;
+      pipeline[idx].contacted = !pipeline[idx].contacted;
       saveToStorage();
       renderAll();
     }
 
-    function convertLeadToOrder(id) {
-      const lead = pipeline.find(l => l.id === id);
-      if (!lead) return;
+    function convertLeadToOrder(leadId) {
+      const l = pipeline.find(item => item.id === leadId);
+      if (!l) return;
       openOrderModal(null, {
-        fromLeadId: lead.id,
-        customerName: lead.name,
-        phone: lead.phone,
-        email: lead.email,
-        address: lead.address,
-        itemsPurchased: lead.interest,
-        subtotal: Number(lead.budget) || 0,
-        status: 'Confirmed',
-        paidInFull: true
+        fromLeadId: l.id,
+        customerName: l.name,
+        phone: l.phone,
+        email: l.email,
+        address: l.address,
+        itemsPurchased: l.interest,
+        subtotal: Number(l.budget) || 0
       });
     }
 
     function deleteLead(id) {
-      openConfirmModal('Delete Pipeline Lead', 'Remove this customer lead from your pipeline?', () => {
-        pipeline = pipeline.filter(l => l.id !== id);
-        saveToStorage();
-        renderAll();
-        showToast('Pipeline lead removed.', 'info');
-      });
+      const l = pipeline.find(item => item.id === id);
+      if (!l) return;
+      openConfirmModal(
+        'Delete Pipeline Lead',
+        `Remove ${l.name} from your customer pipeline?`,
+        () => {
+          pipeline = pipeline.filter(item => item.id !== id);
+          saveToStorage();
+          renderAll();
+          showToast(`Removed ${l.name} from pipeline`, 'info');
+        }
+      );
     }
 
     function openLeadModal(editId = null) {
       document.getElementById('leadForm')?.reset();
-      const lead = editId ? pipeline.find(l => l.id === editId) : null;
-      document.getElementById('leadModalTitle').textContent = lead ? `Edit Pipeline Lead — ${lead.name}` : 'Add Customer Pipeline Lead';
-      document.getElementById('leadEditId').value = lead ? lead.id : '';
-      document.getElementById('leadNameInput').value = lead?.name || '';
-      document.getElementById('leadPhoneInput').value = lead?.phone && lead.phone !== 'N/A' ? lead.phone : '';
-      document.getElementById('leadEmailInput').value = lead?.email && lead.email !== 'N/A' ? lead.email : '';
-      document.getElementById('leadAddressInput').value = lead?.address && lead.address !== 'N/A' ? lead.address : '';
-      document.getElementById('leadInterestInput').value = lead?.interest || '';
-      document.getElementById('leadBudgetInput').value = lead?.budget ?? '';
-      document.getElementById('leadDateInput').value = lead?.lastInteraction || settings.activeDate || getLocalTodayISO();
-      document.getElementById('leadStatusInput').value = lead?.status || 'Prospect';
-      document.getElementById('leadNotesInput').value = lead?.notes || '';
-      document.getElementById('leadContactedCheckbox').checked = lead ? Boolean(lead.contacted) : true;
+      document.getElementById('leadEditId').value = editId || '';
+      const existing = editId ? pipeline.find(l => l.id === editId) : null;
+
+      document.getElementById('leadModalTitle').textContent = existing ? `Edit Lead: ${existing.name}` : 'Add Customer Pipeline Lead';
+      document.getElementById('leadNameInput').value = existing?.name || '';
+      document.getElementById('leadPhoneInput').value = existing?.phone && existing.phone !== 'N/A' ? existing.phone : '';
+      document.getElementById('leadEmailInput').value = existing?.email && existing.email !== 'N/A' ? existing.email : '';
+      document.getElementById('leadAddressInput').value = existing?.address && existing.address !== 'N/A' ? existing.address : '';
+      document.getElementById('leadInterestInput').value = existing?.interest || '';
+      document.getElementById('leadBudgetInput').value = existing ? (Number(existing.budget) || 0).toFixed(2) : '';
+      document.getElementById('leadDateInput').value = existing?.lastInteraction || settings.activeDate || getLocalTodayISO();
+      document.getElementById('leadStatusInput').value = existing?.status || 'Prospect';
+      document.getElementById('leadNotesInput').value = existing?.notes || '';
+      document.getElementById('leadContactedCheckbox').checked = existing ? Boolean(existing.contacted) : true;
+
       document.getElementById('leadModal').classList.remove('hidden');
     }
 
@@ -3314,44 +2901,1051 @@
 
     function saveLeadForm(e) {
       e.preventDefault();
-      const name = document.getElementById('leadNameInput').value.trim();
-      const interest = document.getElementById('leadInterestInput').value.trim();
-      if (!name || !interest) {
-        showToast('Customer name and items of interest are required.', 'warning');
-        return;
-      }
       const editId = document.getElementById('leadEditId').value;
       const payload = {
-        id: editId || `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        name,
+        name: document.getElementById('leadNameInput').value.trim(),
         phone: cleanNA(document.getElementById('leadPhoneInput').value),
         email: cleanNA(document.getElementById('leadEmailInput').value),
         address: cleanNA(document.getElementById('leadAddressInput').value),
-        interest,
-        budget: Number((parseFloat(document.getElementById('leadBudgetInput').value) || 0).toFixed(2)),
+        interest: document.getElementById('leadInterestInput').value.trim(),
+        budget: parseFloat(document.getElementById('leadBudgetInput').value) || 0,
         lastInteraction: document.getElementById('leadDateInput').value || settings.activeDate || getLocalTodayISO(),
         status: document.getElementById('leadStatusInput').value || 'Prospect',
         notes: document.getElementById('leadNotesInput').value.trim(),
         contacted: Boolean(document.getElementById('leadContactedCheckbox').checked)
       };
 
+      if (!payload.name || !payload.interest) {
+        showToast('Customer Name and Interest are required.', 'warning');
+        return;
+      }
+
       if (editId) {
         const idx = pipeline.findIndex(l => l.id === editId);
         if (idx !== -1) pipeline[idx] = { ...pipeline[idx], ...payload };
+        showToast(`Updated lead ${payload.name}`, 'success');
       } else {
-        pipeline.unshift(payload);
+        pipeline.unshift({
+          id: `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          ...payload
+        });
+        showToast(`Added ${payload.name} to pipeline!`, 'success');
       }
 
       saveToStorage();
       renderAll();
       closeLeadModal();
-      showToast('Pipeline lead saved!', 'success');
     }
 
     // =========================================================================
-    // SINGLE-PAGE QUOTE GENERATOR MODAL
+    // TAB 3: DELIVERIES CALENDAR & UNSCHEDULED ORDERS
+    // =========================================================================
+    function changeCalendarMonth(delta) {
+      calendarViewMonth += delta;
+      if (calendarViewMonth < 0) {
+        calendarViewMonth = 11;
+        calendarViewYear -= 1;
+      } else if (calendarViewMonth > 11) {
+        calendarViewMonth = 0;
+        calendarViewYear += 1;
+      }
+      renderCalendarTab();
+    }
+
+    function jumpCalendarToActiveDate() {
+      const ref = settings.activeDate || getLocalTodayISO();
+      selectedCalendarDate = ref;
+      const [y, m] = ref.split('-').map(Number);
+      if (y && m) {
+        calendarViewYear = y;
+        calendarViewMonth = m - 1;
+      }
+      renderCalendarTab();
+    }
+
+    function selectCalendarDay(isoDate) {
+      selectedCalendarDate = isoDate;
+      renderCalendarTab();
+    }
+
+    function assignOrderDeliveryDate(orderId, newDate) {
+      if (!newDate) return;
+      const idx = orders.findIndex(o => o.id === orderId);
+      if (idx === -1) return;
+      orders[idx].deliveryDate = newDate;
+      if (orders[idx].status === 'Pending' || orders[idx].status === 'Confirmed') {
+        orders[idx].status = 'Scheduled';
+      }
+      selectedCalendarDate = newDate;
+      const [y, m] = newDate.split('-').map(Number);
+      if (y && m) {
+        calendarViewYear = y;
+        calendarViewMonth = m - 1;
+      }
+      saveToStorage();
+      renderAll();
+      showToast(`Scheduled ${orders[idx].customerName} for ${newDate}`, 'success');
+    }
+
+    function renderCalendarTab() {
+      const gridEl = document.getElementById('calendarDaysGrid');
+      const titleEl = document.getElementById('calendarMonthTitle');
+      if (!gridEl || !titleEl) return;
+
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      titleEl.textContent = `${monthNames[calendarViewMonth]} ${calendarViewYear}`;
+
+      const firstDay = new Date(calendarViewYear, calendarViewMonth, 1).getDay();
+      const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+      const activeOrders = orders.filter(o => o.status !== 'Cancelled');
+
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) {
+        cells.push(`<div class="min-h-[96px] bg-slate-100/60 p-1.5"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${calendarViewYear}-${String(calendarViewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayOrders = activeOrders.filter(o => (o.deliveryDate || '').trim() === iso);
+        const isSelected = iso === selectedCalendarDate;
+        const isToday = iso === (settings.activeDate || getLocalTodayISO());
+
+        const badgesHTML = dayOrders.slice(0, 3).map(o => {
+          let pillClass = 'bg-blue-100 text-blue-900 border-blue-200';
+          if (o.status === 'Delivered') pillClass = 'bg-emerald-100 text-emerald-900 border-emerald-200';
+          else if ((o.deliveryMethod || '').toLowerCase().includes('doorstep')) pillClass = 'bg-amber-100 text-amber-900 border-amber-200';
+          else if ((o.deliveryMethod || '').toLowerCase().includes('pickup')) pillClass = 'bg-purple-100 text-purple-900 border-purple-200';
+          return `<div class="truncate px-1.5 py-0.5 rounded border text-[10px] font-bold ${pillClass}">${escapeHTML(o.customerName)}</div>`;
+        }).join('');
+
+        const moreHTML = dayOrders.length > 3 ? `<div class="text-[10px] font-bold text-slate-500 pl-1">+${dayOrders.length - 3} more</div>` : '';
+
+        cells.push(`
+          <div onclick="selectCalendarDay('${iso}')" class="min-h-[96px] p-1.5 cursor-pointer transition flex flex-col gap-1 ${
+            isSelected ? 'bg-blue-50/90 ring-2 ring-inset ring-[#1E3A5F]' : 'bg-white hover:bg-slate-50'
+          }">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold px-1.5 py-0.5 rounded-md ${
+                isToday ? 'bg-[#1E3A5F] text-white' : 'text-slate-700'
+              }">${day}</span>
+              ${dayOrders.length ? `<span class="text-[10px] font-bold text-slate-400">${dayOrders.length}</span>` : ''}
+            </div>
+            <div class="space-y-1 overflow-hidden">${badgesHTML}${moreHTML}</div>
+          </div>
+        `);
+      }
+
+      gridEl.innerHTML = cells.join('');
+
+      // Selected day manifest
+      const manifestHeading = document.getElementById('selectedCalendarDateHeading');
+      const manifestBadge = document.getElementById('selectedDayCountBadge');
+      const manifestList = document.getElementById('dayManifestList');
+      const selectedOrders = activeOrders.filter(o => (o.deliveryDate || '').trim() === selectedCalendarDate);
+
+      if (manifestHeading) manifestHeading.textContent = selectedCalendarDate || 'Select a date';
+      if (manifestBadge) manifestBadge.textContent = `${selectedOrders.length} Deliver${selectedOrders.length === 1 ? 'y' : 'ies'}`;
+      if (manifestList) {
+        manifestList.innerHTML = selectedOrders.length
+          ? selectedOrders.map(o => `
+              <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-slate-900">${escapeHTML(o.customerName)}</span>
+                  <span class="font-mono text-[11px] font-bold text-[#1E3A5F]">${escapeHTML(o.orderNumber)}</span>
+                </div>
+                <div class="text-slate-600">${escapeHTML(o.itemsPurchased)}</div>
+                <div class="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                  <span><i class="fa-solid fa-truck mr-1"></i>${escapeHTML(o.deliveryMethod || 'Full-Service')}</span>
+                  <span class="font-bold text-slate-800">${escapeHTML(o.status)}</span>
+                </div>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-500 py-4 text-center">No deliveries scheduled on this date.</p>`;
+      }
+
+      // Unscheduled / When In / Will Call list
+      const unscheduled = activeOrders.filter(o => !/^\d{4}-\d{2}-\d{2}$/.test((o.deliveryDate || '').trim()));
+      const unscBadge = document.getElementById('unscheduledCountBadge');
+      const unscList = document.getElementById('unscheduledOrdersList');
+      if (unscBadge) unscBadge.textContent = unscheduled.length;
+      if (unscList) {
+        unscList.innerHTML = unscheduled.length
+          ? unscheduled.map(o => `
+              <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <strong class="text-slate-900">${escapeHTML(o.customerName)}</strong>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">${escapeHTML(o.deliveryDate || 'When In')}</span>
+                </div>
+                <p class="text-slate-600 line-clamp-2">${escapeHTML(o.itemsPurchased)}</p>
+                <div class="flex items-center gap-2">
+                  <input type="date" onchange="assignOrderDeliveryDate('${o.id}', this.value)" class="flex-1 px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-amber-900/70 py-3 text-center">All active orders have calendar dates assigned!</p>`;
+      }
+    }
+
+    // =========================================================================
+    // TAB 4: TASKS & REMINDERS + QUICK BANNER
+    // =========================================================================
+    function setTaskFilter(mode) {
+      taskFilterMode = mode;
+      ['ALL', 'OPEN', 'OVERDUE', 'COMPLETED'].forEach(m => {
+        const btn = document.getElementById(`taskFilterBtn${m}`);
+        if (!btn) return;
+        const active = m === mode;
+        btn.className = `px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+          active ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }`;
+      });
+      renderTasksTab();
+    }
+
+    function renderQuickTasksBanner() {
+      const container = document.getElementById('upcomingTasksQuickList');
+      if (!container) return;
+      const openTasks = tasks
+        .filter(t => !t.completed)
+        .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'))
+        .slice(0, 4);
+
+      if (!openTasks.length) {
+        container.innerHTML = `<div class="col-span-full text-xs text-amber-900/80 py-1">All caught up! Click <strong>New Task</strong> to add a follow-up reminder.</div>`;
+        return;
+      }
+
+      container.innerHTML = openTasks.map(t => `
+        <div class="bg-white rounded-xl p-3 border border-amber-200/90 flex items-start gap-2.5 shadow-2xs">
+          <input type="checkbox" onchange="toggleTaskCompleted('${t.id}')" class="mt-0.5 w-4 h-4 rounded text-emerald-600 cursor-pointer" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(t.title)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Due: ${escapeHTML(t.dueDate || 'Today')}${t.link ? ' • ' + escapeHTML(t.link) : ''}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderTasksTab() {
+      const listEl = document.getElementById('tasksFullList');
+      const emptyEl = document.getElementById('tasksEmptyState');
+      if (!listEl) return;
+
+      const query = (document.getElementById('taskSearchInput')?.value || '').toLowerCase().trim();
+      const refDate = settings.activeDate || getLocalTodayISO();
+
+      const filtered = tasks.filter(t => {
+        if (taskFilterMode === 'OPEN' && t.completed) return false;
+        if (taskFilterMode === 'COMPLETED' && !t.completed) return false;
+        if (taskFilterMode === 'OVERDUE' && (t.completed || !t.dueDate || t.dueDate > refDate)) return false;
+        if (query) {
+          const blob = `${t.title} ${t.link} ${t.notes}`.toLowerCase();
+          if (!blob.includes(query)) return false;
+        }
+        return true;
+      }).sort((a, b) => Number(a.completed) - Number(b.completed) || (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+      if (!filtered.length) {
+        listEl.innerHTML = '';
+        emptyEl?.classList.remove('hidden');
+        return;
+      }
+      emptyEl?.classList.add('hidden');
+
+      const priorityBadge = {
+        High: 'bg-rose-50 text-rose-700 border-rose-200',
+        Medium: 'bg-amber-50 text-amber-800 border-amber-200',
+        Low: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+
+      listEl.innerHTML = filtered.map(t => `
+        <div class="rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${
+          t.completed ? 'bg-slate-50/70 border-slate-200 opacity-75' : 'bg-white border-slate-200 shadow-2xs'
+        }">
+          <div class="flex items-start gap-3">
+            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskCompleted('${t.id}')" class="mt-1 w-4 h-4 rounded text-emerald-600 cursor-pointer" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${priorityBadge[t.priority] || priorityBadge.Medium}">${escapeHTML(t.priority || 'Medium')}</span>
+                <span class="text-[11px] font-semibold text-slate-500">${escapeHTML(t.dueDate || '')} ${escapeHTML(t.dueTime || '')}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900 mt-1.5 ${t.completed ? 'line-through text-slate-500' : ''}">${escapeHTML(t.title)}</h4>
+              ${t.link ? `<p class="text-xs font-semibold text-[#1E3A5F] mt-1"><i class="fa-solid fa-link mr-1"></i>${escapeHTML(t.link)}</p>` : ''}
+              ${t.notes ? `<p class="text-xs text-slate-600 mt-1">${escapeHTML(t.notes)}</p>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+            <button onclick="openTaskModal('${t.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Edit</button>
+            <button onclick="deleteTask('${t.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleTaskCompleted(id) {
+      const idx = tasks.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      tasks[idx].completed = !tasks[idx].completed;
+      saveToStorage();
+      renderAll();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      saveToStorage();
+      renderAll();
+      showToast('Task removed', 'info');
+    }
+
+    function openTaskModal(editId = null) {
+      document.getElementById('taskForm')?.reset();
+      document.getElementById('taskEditId').value = editId || '';
+      const existing = editId ? tasks.find(t => t.id === editId) : null;
+
+      document.getElementById('taskModalTitle').textContent = existing ? 'Edit Task / Reminder' : 'Add Task / Reminder';
+      document.getElementById('taskTitleInput').value = existing?.title || '';
+      document.getElementById('taskDueDateInput').value = existing?.dueDate || settings.activeDate || getLocalTodayISO();
+      document.getElementById('taskDueTimeInput').value = existing?.dueTime || '';
+      document.getElementById('taskPriorityInput').value = existing?.priority || 'Medium';
+      document.getElementById('taskLinkInput').value = existing?.link || '';
+      document.getElementById('taskNotesInput').value = existing?.notes || '';
+
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function saveTaskForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('taskEditId').value;
+      const payload = {
+        title: document.getElementById('taskTitleInput').value.trim(),
+        dueDate: document.getElementById('taskDueDateInput').value || settings.activeDate || getLocalTodayISO(),
+        dueTime: document.getElementById('taskDueTimeInput').value || '',
+        priority: document.getElementById('taskPriorityInput').value || 'Medium',
+        link: document.getElementById('taskLinkInput').value.trim(),
+        notes: document.getElementById('taskNotesInput').value.trim()
+      };
+      if (!payload.title) return;
+
+      if (editId) {
+        const idx = tasks.findIndex(t => t.id === editId);
+        if (idx !== -1) tasks[idx] = { ...tasks[idx], ...payload };
+        showToast('Task updated!', 'success');
+      } else {
+        tasks.unshift({
+          id: `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          completed: false,
+          ...payload
+        });
+        showToast('Task added!', 'success');
+      }
+      saveToStorage();
+      renderAll();
+      closeTaskModal();
+    }
+
+    // =========================================================================
+    // EXECUTIVE PRINT SUMMARY MODAL
+    // =========================================================================
+    function openPrintModal() {
+      renderPrintPreview();
+      document.getElementById('printModal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('printModal').classList.add('hidden');
+    }
+
+    function triggerBrowserPrint() {
+      renderPrintPreview();
+      document.body.classList.remove('printing-quote');
+      setTimeout(() => window.print(), 80);
+    }
+
+    function renderPrintPreview() {
+      const area = document.getElementById('printReportArea');
+      if (!area) return;
+
+      const activeDate = settings.activeDate || getLocalTodayISO();
+      const activeMonth = activeDate.slice(0, 7);
+      const scope = document.getElementById('printOrdersScope')?.value || 'MONTH';
+      const showGoals = document.getElementById('printOptGoals')?.checked !== false;
+      const showOrders = document.getElementById('printOptOrders')?.checked !== false;
+      const showDeliveries = document.getElementById('printOptDeliveries')?.checked !== false;
+      const showPipeline = document.getElementById('printOptPipeline')?.checked !== false;
+      const showTasks = document.getElementById('printOptTasks')?.checked !== false;
+
+      const scopedOrders = orders.filter(o => {
+        if (scope === 'DAY') return o.orderDate === activeDate;
+        if (scope === 'MONTH') return (o.orderDate || '').startsWith(activeMonth);
+        return true;
+      });
+
+      const paidMonthOrders = orders.filter(o => o.paidInFull && o.status !== 'Cancelled' && (o.orderDate || '').startsWith(activeMonth));
+      const mtdTotal = paidMonthOrders.reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+      const dailyTotal = orders
+        .filter(o => o.paidInFull && o.status !== 'Cancelled' && o.orderDate === activeDate)
+        .reduce((s, o) => s + getOrderGoalEligibleTotal(o), 0);
+
+      let html = `
+        <div class="border-b-2 border-[#1E3A5F] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#1E3A5F]">SLUMBERLAND FURNITURE — EXECUTIVE SALES SUMMARY</h2>
+            <p class="text-xs text-slate-600 font-semibold">${escapeHTML(getFormattedStoreBadge())} • Associate: ${escapeHTML(userProfile.associateName || 'Sales Associate')}</p>
+          </div>
+          <div class="text-xs text-right text-slate-600">
+            <div><strong>Active Date:</strong> ${escapeHTML(activeDate)}</div>
+            <div><strong>Generated:</strong> ${new Date().toLocaleDateString()}</div>
+          </div>
+        </div>
+      `;
+
+      if (showGoals) {
+        html += `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 block">MTD Paid Goal Volume</span>
+              <strong class="text-base text-[#1E3A5F]">${formatCurrency(mtdTotal)}</strong>
+              <span class="text-[11px] text-slate-500 block">Target: ${formatCurrency(settings.monthlyGoal)}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 block">Daily Paid Goal Volume</span>
+              <strong class="text-base text-emerald-700">${formatCurrency(dailyTotal)}</strong>
+              <span class="text-[11px] text-slate-500 block">Target: ${formatCurrency(settings.dailyGoal)}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 block">Scoped Orders Count</span>
+              <strong class="text-base text-slate-900">${scopedOrders.length}</strong>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 block">Active Pipeline Leads</span>
+              <strong class="text-base text-slate-900">${pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost').length}</strong>
+            </div>
+          </div>
+        `;
+      }
+
+      if (showOrders) {
+        html += `
+          <div class="space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A5F]">Sales Orders (${scope})</h3>
+            <table class="w-full text-left border-collapse text-xs border border-slate-200">
+              <thead>
+                <tr class="bg-[#1E3A5F] text-white">
+                  <th class="p-2">Order #</th>
+                  <th class="p-2">Date</th>
+                  <th class="p-2">Customer</th>
+                  <th class="p-2">Items</th>
+                  <th class="p-2 text-right">Goal Credit</th>
+                  <th class="p-2 text-right">Grand Total</th>
+                  <th class="p-2 text-center">Paid</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${scopedOrders.length ? scopedOrders.map(o => `
+                  <tr>
+                    <td class="p-2 font-mono font-bold">${escapeHTML(o.orderNumber)}</td>
+                    <td class="p-2">${escapeHTML(o.orderDate)}</td>
+                    <td class="p-2 font-bold">${escapeHTML(o.customerName)}</td>
+                    <td class="p-2">${escapeHTML(o.itemsPurchased)}</td>
+                    <td class="p-2 text-right font-semibold">${formatCurrency(getOrderGoalEligibleTotal(o))}</td>
+                    <td class="p-2 text-right font-bold">${formatCurrency(o.totalCost)}</td>
+                    <td class="p-2 text-center">${o.paidInFull ? '✓' : '—'}</td>
+                  </tr>
+                `).join('') : `<tr><td colspan="7" class="p-3 text-center text-slate-500">No orders in selected scope.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (showDeliveries) {
+        const upcoming = orders.filter(o => o.status !== 'Cancelled' && o.status !== 'Delivered');
+        html += `
+          <div class="space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A5F]">Open & Scheduled Deliveries</h3>
+            <table class="w-full text-left border-collapse text-xs border border-slate-200">
+              <thead>
+                <tr class="bg-slate-700 text-white">
+                  <th class="p-2">Delivery Date</th>
+                  <th class="p-2">Order #</th>
+                  <th class="p-2">Customer</th>
+                  <th class="p-2">Method</th>
+                  <th class="p-2">Items</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${upcoming.length ? upcoming.map(o => `
+                  <tr>
+                    <td class="p-2 font-bold">${escapeHTML(o.deliveryDate || 'When In')}</td>
+                    <td class="p-2 font-mono">${escapeHTML(o.orderNumber)}</td>
+                    <td class="p-2 font-bold">${escapeHTML(o.customerName)}</td>
+                    <td class="p-2">${escapeHTML(o.deliveryMethod || 'Full-Service')}</td>
+                    <td class="p-2">${escapeHTML(o.itemsPurchased)}</td>
+                  </tr>
+                `).join('') : `<tr><td colspan="5" class="p-3 text-center text-slate-500">No pending deliveries.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (showPipeline) {
+        const activeLeads = pipeline.filter(l => l.status !== 'Converted' && l.status !== 'Lost');
+        html += `
+          <div class="space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#2B547E]">Active Customer Pipeline</h3>
+            <table class="w-full text-left border-collapse text-xs border border-slate-200">
+              <thead>
+                <tr class="bg-[#2B547E] text-white">
+                  <th class="p-2">Customer</th>
+                  <th class="p-2">Phone</th>
+                  <th class="p-2">Interest</th>
+                  <th class="p-2 text-right">Quote / Budget</th>
+                  <th class="p-2">Stage</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${activeLeads.length ? activeLeads.map(l => `
+                  <tr>
+                    <td class="p-2 font-bold">${escapeHTML(l.name)}</td>
+                    <td class="p-2">${escapeHTML(l.phone || 'N/A')}</td>
+                    <td class="p-2">${escapeHTML(l.interest)}</td>
+                    <td class="p-2 text-right font-bold">${formatCurrency(l.budget)}</td>
+                    <td class="p-2">${escapeHTML(l.status)}</td>
+                  </tr>
+                `).join('') : `<tr><td colspan="5" class="p-3 text-center text-slate-500">No active pipeline leads.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (showTasks) {
+        const openT = tasks.filter(t => !t.completed);
+        html += `
+          <div class="space-y-1.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Open Tasks & Floor Reminders</h3>
+            ${openT.length
+              ? `<ul class="list-disc pl-5 text-xs space-y-1">${openT.map(t => `<li><strong>[${escapeHTML(t.dueDate || 'Today')}]</strong> ${escapeHTML(t.title)} ${t.link ? `(${escapeHTML(t.link)})` : ''}</li>`).join('')}</ul>`
+              : `<p class="text-xs text-slate-500">No open tasks remaining.</p>`}
+          </div>
+        `;
+      }
+
+      area.innerHTML = html;
+    }
+
+    // =========================================================================
+    // INVOICE OCR / TEXT PARSER & UPLOAD MODAL
+    // =========================================================================
+    let latestParsedInvoiceOrder = null;
+
+    function parseInvoiceText(rawText) {
+      const text = (rawText || '').replace(/\r/g, '');
+      const orderNumMatch = text.match(/\b(\d{4}602[A-Z0-9]{2,6}|QK\d{4,10})\b/i)
+        || text.match(/(?:Order|Invoice|Quote)\s*(?:#|No\.?|ID)?[:\s#-]*([A-Z0-9-]{5,16})/i);
+      const orderNumber = orderNumMatch ? orderNumMatch[1].toUpperCase() : `ORD${Date.now().toString().slice(-6)}`;
+
+      let orderDate = settings.activeDate || getLocalTodayISO();
+      if (/^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.test(orderNumber)) {
+        const yyyy = orderDate.slice(0, 4);
+        orderDate = `${yyyy}-${orderNumber.slice(0, 2)}-${orderNumber.slice(2, 4)}`;
+      } else {
+        const dateMatch = text.match(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\b/);
+        if (dateMatch) {
+          const dStr = dateMatch[1];
+          if (dStr.includes('/')) {
+            const [m, d, y] = dStr.split('/');
+            const fullY = y.length === 2 ? `20${y}` : y;
+            orderDate = `${fullY}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+          } else {
+            orderDate = dStr;
+          }
+        }
+      }
+
+      const custMatch = text.match(/(?:Customer(?:\s*Name)?|Bill\s*To|Sold\s*To)[:\s]+([A-Za-z][A-Za-z0-9 &/'.-]{1,45})/i);
+      const customerName = custMatch ? custMatch[1].split('\n')[0].trim() : 'Walk-In Customer';
+
+      const phoneMatch = text.match(/(\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/);
+      const phone = phoneMatch ? phoneMatch[1].trim() : 'N/A';
+
+      const emailMatch = text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+      const email = emailMatch ? emailMatch[1].trim() : 'N/A';
+
+      const extractMoney = (regex) => {
+        const m = text.match(regex);
+        if (!m) return 0;
+        return parseFloat(m[1].replace(/,/g, '')) || 0;
+      };
+
+      const subtotal = extractMoney(/(?:Subtotal|Merchandise(?:\s*Total)?)[:\s$]*([\d,]+\.\d{2})/i);
+      const deliveryFee = extractMoney(/(?:Delivery(?:\s*Fee)?|Shipping)[:\s$]*([\d,]+\.\d{2})/i);
+      const protectionPlan = extractMoney(/(?:Protection(?:\s*Plan)?|SlumberCare|Plus\s*Plan)[:\s$]*([\d,]+\.\d{2})/i);
+      const taxAmount = extractMoney(/(?:Sales\s*Tax|Estimated\s*Tax|Tax(?:\s*&\s*Fees)?)[:\s$]*([\d,]+\.\d{2})/i);
+      let totalCost = extractMoney(/(?:Grand\s*Total|Invoice\s*Total|Total\s*Due|Total)[:\s$]*([\d,]+\.\d{2})/i);
+
+      const finalSub = subtotal || Math.max(0, totalCost - deliveryFee - protectionPlan - taxAmount);
+      if (!totalCost) {
+        totalCost = Number((finalSub + deliveryFee + protectionPlan + taxAmount).toFixed(2));
+      }
+
+      const delivMethod = /doorstep/i.test(text)
+        ? 'Doorstep'
+        : (/pickup|will\s*call/i.test(text) ? 'Pickup' : 'Full-Service');
+
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const itemCandidates = lines.filter(l =>
+        /\$\s*[\d,]+\.\d{2}/.test(l)
+        && !/(subtotal|delivery|shipping|tax|grand\s*total|balance|payment|protection|slumbercare)/i.test(l)
+      );
+      const itemsPurchased = itemCandidates.length
+        ? itemCandidates.map(l => l.replace(/\$\s*[\d,]+\.\d{2}/g, '').trim()).filter(Boolean).join(', ')
+        : 'Showroom Furniture Order';
+
+      return {
+        orderNumber,
+        orderDate,
+        deliveryDate: delivMethod === 'Pickup' ? 'Will Call' : 'When In',
+        deliveryMethod: delivMethod,
+        customerName,
+        phone,
+        email,
+        address: 'N/A',
+        itemsPurchased,
+        subtotal: Number(finalSub.toFixed(2)),
+        deliveryFee: Number(deliveryFee.toFixed(2)),
+        protectionPlan: Number(protectionPlan.toFixed(2)),
+        taxAmount: Number(taxAmount.toFixed(2)),
+        totalCost: Number(totalCost.toFixed(2)),
+        status: 'Confirmed',
+        paidInFull: !/balance\s*due|quote/i.test(text),
+        isSplit: false
+      };
+    }
+
+    function openInvoiceUploadModal() {
+      document.getElementById('invoiceRawTextArea').value = '';
+      document.getElementById('invoiceFileNameLabel').textContent = 'Supports PDF, PNG, JPG, WEBP';
+      document.getElementById('invoicePreviewContainer').innerHTML = 'No file selected yet';
+      document.getElementById('invoiceScanProgressBox')?.classList.add('hidden');
+      latestParsedInvoiceOrder = null;
+      reparseInvoiceRawText();
+      document.getElementById('invoiceUploadModal').classList.remove('hidden');
+    }
+
+    function closeInvoiceUploadModal() {
+      document.getElementById('invoiceUploadModal').classList.add('hidden');
+    }
+
+    function reparseInvoiceRawText() {
+      const raw = document.getElementById('invoiceRawTextArea')?.value || '';
+      if (!raw.trim()) {
+        latestParsedInvoiceOrder = null;
+        document.getElementById('parsedPreviewTitle').textContent = '—';
+        document.getElementById('parsedOrderNumVal').textContent = '—';
+        document.getElementById('parsedOrderDateVal').textContent = '—';
+        document.getElementById('parsedDeliveryVal').textContent = '—';
+        document.getElementById('parsedTotalVal').textContent = '—';
+        document.getElementById('parsedCustomerVal').textContent = '—';
+        document.getElementById('parsedPhoneVal').textContent = 'N/A';
+        document.getElementById('parsedEmailVal').textContent = 'N/A';
+        document.getElementById('parsedAddressVal').textContent = 'N/A';
+        return;
+      }
+      const p = parseInvoiceText(raw);
+      latestParsedInvoiceOrder = p;
+      document.getElementById('parsedPreviewTitle').textContent = p.itemsPurchased;
+      document.getElementById('parsedOrderNumVal').textContent = p.orderNumber;
+      document.getElementById('parsedOrderDateVal').textContent = p.orderDate;
+      document.getElementById('parsedDeliveryVal').textContent = `${p.deliveryDate} (${p.deliveryMethod})`;
+      document.getElementById('parsedTotalVal').textContent = `${formatCurrency(p.totalCost)} (${p.paidInFull ? 'Paid ✓' : 'Due'})`;
+      document.getElementById('parsedCustomerVal').textContent = p.customerName;
+      document.getElementById('parsedPhoneVal').textContent = p.phone;
+      document.getElementById('parsedEmailVal').textContent = p.email;
+      document.getElementById('parsedAddressVal').textContent = p.address;
+    }
+
+    function pasteSampleInvoiceText() {
+      const sample = [
+        'SLUMBERLAND FURNITURE - STORE #02 FRIDLEY',
+        'Order #: 1212602AB88',
+        `Order Date: ${settings.activeDate || getLocalTodayISO()}`,
+        'Customer Name: Jordan & Taylor',
+        'Phone: 763-555-0194',
+        'Email: jtaylor@example.com',
+        '1x Franklin Aire Power Reclining Sofa $1,499.99',
+        'SlumberCare 5-Yr Protection Plan: $199.99',
+        'Subtotal: $1,499.99',
+        'Delivery Fee: $129.99',
+        'Sales Tax: $138.97',
+        'Grand Total: $1,968.94'
+      ].join('\n');
+      document.getElementById('invoiceRawTextArea').value = sample;
+      reparseInvoiceRawText();
+    }
+
+    function handleInvoiceDragOver(e) {
+      e.preventDefault();
+      document.getElementById('invoiceDropzone')?.classList.add('border-teal-600', 'bg-teal-50/70');
+    }
+
+    function handleInvoiceDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('invoiceDropzone')?.classList.remove('border-teal-600', 'bg-teal-50/70');
+    }
+
+    function handleInvoiceDrop(e) {
+      e.preventDefault();
+      handleInvoiceDragLeave(e);
+      const file = e.dataTransfer?.files?.[0];
+      if (file) processUploadedInvoiceFile(file);
+    }
+
+    function handleInvoiceFileSelect(e) {
+      const file = e.target?.files?.[0];
+      e.target.value = '';
+      if (file) processUploadedInvoiceFile(file);
+    }
+
+    async function processUploadedInvoiceFile(file) {
+      document.getElementById('invoiceFileNameLabel').textContent = file.name;
+      const previewEl = document.getElementById('invoicePreviewContainer');
+      const progressBox = document.getElementById('invoiceScanProgressBox');
+      const statusLabel = document.getElementById('invoiceScanStatusLabel');
+      const pctLabel = document.getElementById('invoiceScanPctLabel');
+      const bar = document.getElementById('invoiceScanProgressBar');
+
+      if (file.type === 'application/pdf' && typeof pdfjsLib !== 'undefined') {
+        previewEl.innerHTML = `<div class="text-center text-slate-700"><i class="fa-solid fa-file-pdf text-3xl text-rose-600 mb-1"></i><div class="font-bold">${escapeHTML(file.name)}</div></div>`;
+        try {
+          progressBox?.classList.remove('hidden');
+          if (statusLabel) statusLabel.textContent = 'Reading PDF pages...';
+          if (pctLabel) pctLabel.textContent = '50%';
+          if (bar) bar.style.width = '50%';
+          const buf = await file.arrayBuffer();
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          let fullText = '';
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const tc = await page.getTextContent();
+            fullText += tc.items.map(i => i.str).join(' ') + '\n';
+          }
+          progressBox?.classList.add('hidden');
+          document.getElementById('invoiceRawTextArea').value = fullText.trim();
+          reparseInvoiceRawText();
+          showToast('Extracted text from PDF invoice!', 'success');
+        } catch (err) {
+          progressBox?.classList.add('hidden');
+          console.error('PDF parse error:', err);
+          showToast('Could not read PDF text.', 'error');
+        }
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        previewEl.innerHTML = `<img src="${dataUrl}" alt="Invoice Preview" class="max-h-full max-w-full object-contain rounded" />`;
+        if (typeof Tesseract === 'undefined') return;
+        try {
+          progressBox?.classList.remove('hidden');
+          const res = await Tesseract.recognize(dataUrl, 'eng', {
+            logger: m => {
+              if (m.status === 'recognizing text') {
+                const pct = Math.round((m.progress || 0) * 100);
+                if (statusLabel) statusLabel.textContent = 'Scanning invoice image...';
+                if (pctLabel) pctLabel.textContent = `${pct}%`;
+                if (bar) bar.style.width = `${pct}%`;
+              }
+            }
+          });
+          progressBox?.classList.add('hidden');
+          document.getElementById('invoiceRawTextArea').value = (res?.data?.text || '').trim();
+          reparseInvoiceRawText();
+          showToast('Invoice OCR complete!', 'success');
+        } catch (err) {
+          progressBox?.classList.add('hidden');
+          console.error('Invoice OCR error:', err);
+          showToast('OCR failed on image.', 'warning');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openExtractedOrderInForm() {
+      const parsed = latestParsedInvoiceOrder || parseInvoiceText(document.getElementById('invoiceRawTextArea')?.value || '');
+      closeInvoiceUploadModal();
+      openOrderModal(null, parsed);
+    }
+
+    function quickAddExtractedOrderDirectly() {
+      const parsed = latestParsedInvoiceOrder || parseInvoiceText(document.getElementById('invoiceRawTextArea')?.value || '');
+      orders.unshift({
+        id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        ...parsed
+      });
+      saveToStorage();
+      renderAll();
+      closeInvoiceUploadModal();
+      showToast(`Quick-added order ${parsed.orderNumber}!`, 'success');
+    }
+
+    // =========================================================================
+    // BATCH CSV IMPORT MODAL
+    // =========================================================================
+    let batchCsvParsedRows = [];
+
+    function openBatchCsvModal() {
+      batchCsvParsedRows = [];
+      document.getElementById('batchCsvRawTextarea').value = '';
+      document.getElementById('batchCsvFileNameLabel').textContent = 'Automatically maps columns (Order #, Date, Delivery, Customer, Items, Subtotal, Delivery, Protection, Tax, Total, Status, Paid, Split)';
+      renderBatchCsvPreview();
+      document.getElementById('batchCsvModal').classList.remove('hidden');
+    }
+
+    function closeBatchCsvModal() {
+      document.getElementById('batchCsvModal').classList.add('hidden');
+    }
+
+    function downloadSampleBatchCsvTemplate() {
+      const sampleCsv = [
+        'Order #,Order Date,Delivery Date,Delivery Method,Customer Name,Phone,Email,Address,Items Purchased,Subtotal,Delivery Fee,Protection Plan,Sales Tax,Grand Total,Status,Paid In Full,50/50 Split',
+        `1212602AB10,${settings.activeDate || getLocalTodayISO()},2026-12-18,Full-Service,Alex Rivera,763-555-0142,alex@example.com,"123 Main St, Fridley MN",Wyatt 3-Pc Sectional,2199.99,129.99,249.99,205.84,2785.81,Scheduled,Yes,No`,
+        `1212602CD44,${settings.activeDate || getLocalTodayISO()},When In,Doorstep,Sam & Jordan Lee,612-555-0188,N/A,N/A,Tempur-Pedic LuxeAdapt Queen,3699.00,0.00,199.99,0.00,3898.99,Confirmed,Yes,Yes`
+      ].join('\r\n');
+      triggerFileDownload(sampleCsv, 'slumberland_batch_template.csv', 'text/csv;charset=utf-8;');
+    }
+
+    function handleBatchCsvDragOver(e) {
+      e.preventDefault();
+      document.getElementById('batchCsvDropzone')?.classList.add('border-cyan-700', 'bg-cyan-100/50');
+    }
+
+    function handleBatchCsvDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('batchCsvDropzone')?.classList.remove('border-cyan-700', 'bg-cyan-100/50');
+    }
+
+    function handleBatchCsvDrop(e) {
+      e.preventDefault();
+      handleBatchCsvDragLeave(e);
+      const file = e.dataTransfer?.files?.[0];
+      if (file) readBatchCsvFile(file);
+    }
+
+    function handleBatchCsvFileSelect(e) {
+      const file = e.target?.files?.[0];
+      e.target.value = '';
+      if (file) readBatchCsvFile(file);
+    }
+
+    function readBatchCsvFile(file) {
+      document.getElementById('batchCsvFileNameLabel').textContent = `Loaded: ${file.name}`;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        document.getElementById('batchCsvRawTextarea').value = text;
+        parseBatchCsvContent(text);
+      };
+      reader.readAsText(file);
+    }
+
+    function splitCSVLine(line) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    function parseMoneyCell(val) {
+      return parseFloat(String(val || '0').replace(/[$,]/g, '')) || 0;
+    }
+
+    function parseBatchCsvContent(rawCsv) {
+      const lines = (rawCsv || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        batchCsvParsedRows = [];
+        renderBatchCsvPreview();
+        return;
+      }
+
+      const headers = splitCSVLine(lines[0]).map(h => h.toLowerCase());
+      const findCol = (...keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
+
+      const idxOrder = findCol('order #', 'order num', 'order');
+      const idxDate = findCol('order date', 'date');
+      const idxDelivDate = findCol('delivery date');
+      const idxMethod = findCol('method');
+      const idxCust = findCol('customer');
+      const idxPhone = findCol('phone');
+      const idxEmail = findCol('email');
+      const idxAddr = findCol('address');
+      const idxItems = findCol('item');
+      const idxSub = findCol('subtotal');
+      const idxDelivFee = findCol('delivery fee', 'delivery $');
+      const idxProt = findCol('protection');
+      const idxTax = findCol('tax');
+      const idxTotal = findCol('grand total', 'total');
+      const idxStatus = findCol('status');
+      const idxPaid = findCol('paid');
+      const idxSplit = findCol('split');
+
+      batchCsvParsedRows = lines.slice(1).map((line, i) => {
+        const cols = splitCSVLine(line);
+        const get = (idx, fallback = '') => (idx >= 0 && cols[idx] !== undefined ? cols[idx] : fallback);
+        const subtotal = parseMoneyCell(get(idxSub));
+        const deliveryFee = parseMoneyCell(get(idxDelivFee));
+        const protectionPlan = parseMoneyCell(get(idxProt));
+        const taxAmount = parseMoneyCell(get(idxTax));
+        const parsedTotal = parseMoneyCell(get(idxTotal));
+        const totalCost = parsedTotal || Number((subtotal + deliveryFee + protectionPlan + taxAmount).toFixed(2));
+        const paidRaw = get(idxPaid, 'yes').toLowerCase();
+        const splitRaw = get(idxSplit, 'no').toLowerCase();
+
+        return {
+          orderNumber: (get(idxOrder) || `CSV-${Date.now().toString().slice(-4)}-${i + 1}`).toUpperCase(),
+          orderDate: get(idxDate) || settings.activeDate || getLocalTodayISO(),
+          deliveryDate: get(idxDelivDate) || 'When In',
+          deliveryMethod: get(idxMethod) || 'Full-Service',
+          customerName: get(idxCust) || 'Customer',
+          phone: cleanNA(get(idxPhone)),
+          email: cleanNA(get(idxEmail)),
+          address: cleanNA(get(idxAddr)),
+          itemsPurchased: get(idxItems) || 'Furniture Order',
+          subtotal,
+          deliveryFee,
+          protectionPlan,
+          taxAmount,
+          totalCost,
+          status: get(idxStatus) || 'Confirmed',
+          paidInFull: ['yes', 'true', '1', '✓', 'paid'].includes(paidRaw),
+          isSplit: ['yes', 'true', '1', '50/50', 'split'].includes(splitRaw)
+        };
+      });
+
+      renderBatchCsvPreview();
+    }
+
+    function removeBatchCsvRow(idx) {
+      batchCsvParsedRows.splice(idx, 1);
+      renderBatchCsvPreview();
+    }
+
+    function toggleBatchCsvRowSplit(idx) {
+      if (!batchCsvParsedRows[idx]) return;
+      batchCsvParsedRows[idx].isSplit = !batchCsvParsedRows[idx].isSplit;
+      renderBatchCsvPreview();
+    }
+
+    function renderBatchCsvPreview() {
+      const summaryBar = document.getElementById('batchCsvSummaryBar');
+      const wrapper = document.getElementById('batchCsvPreviewWrapper');
+      const tbody = document.getElementById('batchCsvPreviewBody');
+      const confirmBtn = document.getElementById('confirmBatchCsvImportBtn');
+
+      if (!batchCsvParsedRows.length) {
+        summaryBar?.classList.add('hidden');
+        wrapper?.classList.add('hidden');
+        if (confirmBtn) confirmBtn.disabled = true;
+        return;
+      }
+
+      summaryBar?.classList.remove('hidden');
+      wrapper?.classList.remove('hidden');
+      if (confirmBtn) confirmBtn.disabled = false;
+
+      const splitCount = batchCsvParsedRows.filter(r => r.isSplit).length;
+      const goalVol = batchCsvParsedRows.reduce((s, r) => s + getOrderGoalEligibleTotal(r), 0);
+
+      document.getElementById('batchCsvCountBadge').textContent = `${batchCsvParsedRows.length} Order${batchCsvParsedRows.length === 1 ? '' : 's'} Ready`;
+      document.getElementById('batchCsvSplitBadge').textContent = `${splitCount} Split Order${splitCount === 1 ? '' : 's'}`;
+      document.getElementById('batchCsvGoalTotalBadge').textContent = `Goal Volume: ${formatCurrency(goalVol)}`;
+
+      if (tbody) {
+        tbody.innerHTML = batchCsvParsedRows.map((r, idx) => `
+          <tr>
+            <td class="px-3 py-2 font-mono font-bold text-[#1E3A5F]">${escapeHTML(r.orderNumber)}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHTML(r.orderDate)}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHTML(r.deliveryDate)}</td>
+            <td class="px-3 py-2 font-bold">${escapeHTML(r.customerName)}</td>
+            <td class="px-3 py-2 max-w-[180px] truncate">${escapeHTML(r.itemsPurchased)}</td>
+            <td class="px-3 py-2 text-right">${formatCurrency(r.subtotal)}</td>
+            <td class="px-3 py-2 text-right">${formatCurrency(r.deliveryFee + r.protectionPlan)}</td>
+            <td class="px-3 py-2 text-right">${formatCurrency(r.taxAmount)}</td>
+            <td class="px-3 py-2 text-right font-bold">${formatCurrency(r.totalCost)}</td>
+            <td class="px-3 py-2 text-center">
+              <input type="checkbox" ${r.isSplit ? 'checked' : ''} onchange="toggleBatchCsvRowSplit(${idx})" class="w-4 h-4 rounded text-purple-600 cursor-pointer" />
+            </td>
+            <td class="px-3 py-2 text-center font-bold text-emerald-700">${r.paidInFull ? '✓' : '—'}</td>
+            <td class="px-3 py-2 text-center">
+              <button type="button" onclick="removeBatchCsvRow(${idx})" class="text-rose-500 hover:text-rose-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function commitBatchCsvImport() {
+      if (!batchCsvParsedRows.length) return;
+      const dupMode = document.getElementById('batchCsvDuplicateMode')?.value || 'UPDATE';
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      batchCsvParsedRows.forEach((row, idx) => {
+        const existingIdx = orders.findIndex(o => o.orderNumber === row.orderNumber);
+        if (existingIdx !== -1) {
+          if (dupMode === 'SKIP') {
+            skipped++;
+            return;
+          }
+          if (dupMode === 'UPDATE') {
+            orders[existingIdx] = { ...orders[existingIdx], ...row };
+            updated++;
+            return;
+          }
+        }
+        orders.unshift({
+          id: `ord-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
+          ...row
+        });
+        added++;
+      });
+
+      saveToStorage();
+      renderAll();
+      closeBatchCsvModal();
+      showToast(`CSV Import complete: ${added} added, ${updated} updated, ${skipped} skipped.`, 'success');
+    }
+
+    // =========================================================================
+    // SINGLE-PAGE & TWO-PAGE QUOTE GENERATOR MODAL
     // =========================================================================
     let quoteLineItems = [];
+    let quoteSpecRows = [];
     let quoteLinkedLeadId = null;
 
     function openQuoteGenerator(prefill = null) {
@@ -3366,13 +3960,29 @@
       document.getElementById('quoteDeliveryTypeInput').value = prefill?.deliveryType || 'Full-Service Delivery';
       document.getElementById('quoteTaxInput').value = (Number(prefill?.taxAmount) || 0).toFixed(2);
       document.getElementById('quoteCreditInput').value = '0.00';
-      document.getElementById('quoteNotesInput').value = prefill?.notes || '0% APR financing options available on qualifying purchases. SlumberCare 5-Year Protection available.';
+      document.getElementById('quoteNotesInput').value = prefill?.notes || '0% APR financing options available on qualifying purchases.\nSlumberCare 5-Year Protection available for accidental stains and damage.';
+
+      const includePage2El = document.getElementById('quoteIncludePageTwoCheckbox');
+      if (includePage2El) includePage2El.checked = true;
 
       quoteLineItems = Array.isArray(prefill?.items) && prefill.items.length
         ? prefill.items
         : [{ qty: 1, sku: 'SKU-01', description: prefill?.defaultItemDesc || 'Showroom Furniture Selection', unitPrice: Number(prefill?.defaultPrice) || 0 }];
 
+      const primaryTitle = quoteLineItems[0]?.description || 'Selected Showroom Furniture';
+      const specsIntroEl = document.getElementById('quoteSpecsIntroInput');
+      if (specsIntroEl) {
+        specsIntroEl.value = `Engineered for lasting everyday comfort, supportive construction, and versatile style—selected specifically for your home at Slumberland ${getFormattedStoreBadge()}.`;
+      }
+
+      quoteSpecRows = [
+        { feature: 'Featured Model', detail: primaryTitle },
+        { feature: 'Construction & Comfort', detail: 'High-resiliency cushioning and durable frame construction built for everyday relaxation.' },
+        { feature: 'Fulfillment & Care', detail: `${prefill?.deliveryType || 'Full-Service Delivery'} available; backed by dedicated associate support.` }
+      ];
+
       renderQuoteLineItemsEditor();
+      renderQuoteSpecsEditor();
       renderQuotePreview();
       document.getElementById('quoteBuilderModal').classList.remove('hidden');
     }
@@ -3433,6 +4043,113 @@
       if (!quoteLineItems[idx]) return;
       quoteLineItems[idx][field] = field === 'qty' || field === 'unitPrice' ? (parseFloat(val) || 0) : val;
       renderQuotePreview();
+    }
+
+    function addQuoteSpecRow() {
+      quoteSpecRows.push({ feature: '', detail: '' });
+      renderQuoteSpecsEditor();
+      renderQuotePreview();
+    }
+
+    function removeQuoteSpecRow(idx) {
+      quoteSpecRows.splice(idx, 1);
+      renderQuoteSpecsEditor();
+      renderQuotePreview();
+    }
+
+    function updateQuoteSpecRow(idx, field, val) {
+      if (!quoteSpecRows[idx]) return;
+      quoteSpecRows[idx][field] = val;
+      renderQuotePreview();
+    }
+
+    function renderQuoteSpecsEditor() {
+      const list = document.getElementById('quoteSpecsEditorList');
+      if (!list) return;
+      list.innerHTML = quoteSpecRows.map((row, idx) => `
+        <div class="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+          <input type="text" value="${escapeHTML(row.feature)}" oninput="updateQuoteSpecRow(${idx}, 'feature', this.value)" class="w-1/3 px-2 py-1 text-[11px] font-bold bg-white border border-slate-300 rounded" placeholder="Feature" />
+          <input type="text" value="${escapeHTML(row.detail)}" oninput="updateQuoteSpecRow(${idx}, 'detail', this.value)" class="flex-1 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded" placeholder="Specification details..." />
+          <button type="button" onclick="removeQuoteSpecRow(${idx})" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="Remove spec"><i class="fa-solid fa-xmark text-xs"></i></button>
+        </div>
+      `).join('');
+    }
+
+    function saveQuoteToPipeline() {
+      const custName = document.getElementById('quoteCustNameInput')?.value.trim() || 'Walk-In / Prospect';
+      const custPhone = cleanNA(document.getElementById('quoteCustPhoneInput')?.value);
+      const custEmail = cleanNA(document.getElementById('quoteCustEmailInput')?.value);
+      const custAddr = cleanNA(document.getElementById('quoteCustAddressInput')?.value);
+      const quoteDate = document.getElementById('quoteDateInput')?.value || settings.activeDate || getLocalTodayISO();
+      const quoteId = document.getElementById('quoteIdInput')?.value.trim() || '';
+      const notes = document.getElementById('quoteNotesInput')?.value.trim() || '';
+
+      const subtotal = quoteLineItems.reduce((sum, it) => sum + ((parseFloat(it.qty) || 1) * (parseFloat(it.unitPrice) || 0)), 0);
+      const delivFee = parseFloat(document.getElementById('quoteDeliveryInput')?.value) || 0;
+      const taxAmt = parseFloat(document.getElementById('quoteTaxInput')?.value) || 0;
+      const creditAmt = parseFloat(document.getElementById('quoteCreditInput')?.value) || 0;
+      const grandTotal = Number(Math.max(0, subtotal + delivFee + taxAmt - creditAmt).toFixed(2));
+
+      const itemsSummary = quoteLineItems
+        .map(it => `${parseFloat(it.qty) || 1}x ${it.description || it.sku || 'Quoted Item'}`)
+        .join(', ');
+
+      const noteLine = quoteId ? `[Quote ${quoteId}] ${notes}` : notes;
+
+      if (quoteLinkedLeadId) {
+        const idx = pipeline.findIndex(l => l.id === quoteLinkedLeadId);
+        if (idx !== -1) {
+          pipeline[idx] = {
+            ...pipeline[idx],
+            name: custName,
+            phone: custPhone,
+            email: custEmail,
+            address: custAddr,
+            interest: itemsSummary || pipeline[idx].interest,
+            budget: grandTotal,
+            lastInteraction: quoteDate,
+            status: 'Quote Sent',
+            notes: noteLine,
+            contacted: true
+          };
+          saveToStorage();
+          renderAll();
+          showToast(`Updated pipeline lead for ${custName}!`, 'success');
+          return;
+        }
+      }
+
+      const newLeadId = `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      quoteLinkedLeadId = newLeadId;
+      pipeline.unshift({
+        id: newLeadId,
+        name: custName,
+        phone: custPhone,
+        email: custEmail,
+        address: custAddr,
+        interest: itemsSummary || 'Showroom Quote',
+        budget: grandTotal,
+        lastInteraction: quoteDate,
+        status: 'Quote Sent',
+        notes: noteLine,
+        contacted: true
+      });
+      saveToStorage();
+      renderAll();
+      showToast(`Saved ${custName} to Customer Pipeline (Quote Sent)!`, 'success');
+    }
+
+    function printQuoteDocument() {
+      renderQuotePreview();
+      document.body.classList.add('printing-quote');
+      const cleanup = () => {
+        document.body.classList.remove('printing-quote');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      setTimeout(() => {
+        window.print();
+      }, 100);
     }
 
     function renderQuoteLineItemsEditor() {
@@ -3543,12 +4260,73 @@
       const taxAmt = parseFloat(document.getElementById('quoteTaxInput')?.value) || 0;
       const creditAmt = parseFloat(document.getElementById('quoteCreditInput')?.value) || 0;
       const notes = document.getElementById('quoteNotesInput')?.value.trim() || '';
+      const includePageTwo = Boolean(document.getElementById('quoteIncludePageTwoCheckbox')?.checked);
+      const specsIntro = document.getElementById('quoteSpecsIntroInput')?.value.trim() || '';
+      const validSpecRows = quoteSpecRows.filter(r => (r.feature || '').trim() || (r.detail || '').trim());
 
       const subtotal = quoteLineItems.reduce((sum, it) => sum + ((parseFloat(it.qty) || 1) * (parseFloat(it.unitPrice) || 0)), 0);
       const grandTotal = Math.max(0, subtotal + delivFee + taxAmt - creditAmt);
 
+      const pageTwoHTML = includePageTwo ? `
+        <div class="quote-print-page quote-page-break bg-white p-6 sm:p-8 rounded-2xl border border-slate-300 shadow-xs text-slate-900 space-y-5">
+          <div class="border-b-2 border-[#1E3A5F] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-[#1E3A5F] tracking-tight">PRODUCT SPECIFICATIONS</h2>
+              <p class="text-xs text-slate-600 font-semibold">Detailed Features & Overview — Slumberland ${escapeHTML(getFormattedStoreBadge())}</p>
+            </div>
+            <div class="bg-slate-100 rounded-xl px-3.5 py-2 text-xs space-y-0.5 border border-slate-200">
+              <div><span class="text-slate-500">Customer:</span> <strong class="text-slate-900">${escapeHTML(custName)}</strong></div>
+              <div><span class="text-slate-500">Quote ID:</span> <strong class="font-mono text-[#1E3A5F]">${escapeHTML(quoteId)}</strong></div>
+              <div><span class="text-slate-500">Page:</span> <strong>2 of 2</strong></div>
+            </div>
+          </div>
+
+          ${specsIntro ? `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
+              <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-[#2B547E] mb-1">Selected Item Overview</h4>
+              <p>${escapeHTML(specsIntro)}</p>
+            </div>
+          ` : ''}
+
+          ${validSpecRows.length ? `
+            <div>
+              <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-[#2B547E] border-b border-slate-200 pb-1 mb-2">Key Technical Specifications & Features</h4>
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#2B547E] text-white uppercase text-[10px]">
+                    <th class="py-2 px-3 w-1/3">Feature / Component</th>
+                    <th class="py-2 px-3">Specification Details</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${validSpecRows.map(r => `
+                    <tr>
+                      <td class="py-2.5 px-3 font-bold text-slate-900 align-top">${escapeHTML(r.feature || 'Feature')}</td>
+                      <td class="py-2.5 px-3 text-slate-700">${escapeHTML(r.detail || '')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+
+          <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5 text-xs space-y-1.5">
+            <h4 class="font-extrabold text-[#1E3A5F]">Why Choose Slumberland Furniture?</h4>
+            <ul class="list-disc pl-4 space-y-1 text-slate-700">
+              <li><strong>Dedicated Associate Support:</strong> Backed by your sales associate ${escapeHTML(userProfile.associateName || 'Sales Associate')} at ${escapeHTML(getFormattedStoreBadge())}.</li>
+              <li><strong>Flexible Financing:</strong> Take advantage of special 0% APR financing promotions on qualifying purchases.</li>
+              <li><strong>SlumberCare Protection:</strong> Comprehensive 5-year accidental stain and damage coverage available for lasting peace of mind.</li>
+            </ul>
+          </div>
+
+          <p class="text-[10px] text-slate-500 text-center pt-3 border-t border-dashed border-slate-300">
+            Slumberland Furniture — ${escapeHTML(getFormattedStoreBadge())} | Sales Associate: ${escapeHTML(userProfile.associateName || 'Sales Associate')}
+          </p>
+        </div>
+      ` : '';
+
       docEl.innerHTML = `
-        <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-300 shadow-xs text-slate-900 space-y-6">
+        <div class="quote-print-page bg-white p-6 sm:p-8 rounded-2xl border border-slate-300 shadow-xs text-slate-900 space-y-6">
           <div class="border-b-2 border-[#1E3A5F] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-[#1E3A5F] tracking-tight">SLUMBERLAND FURNITURE</h2>
@@ -3625,6 +4403,7 @@
             Important Note: This quote is only an estimate and prices are not guaranteed. Subject to change based on current promotions or stock availability.
           </p>
         </div>
+        ${pageTwoHTML}
       `;
     }
 

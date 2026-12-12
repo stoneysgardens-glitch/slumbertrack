@@ -3528,65 +3528,99 @@
     }
 
     function parseInvoiceText(rawText) {
-      const text = String(rawText || '');
+      const text = String(rawText || '').replace(/\u00a0/g, ' ');
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-      const orderMatch = text.match(/(?:ORDER\s*#?|INV(?:OICE)?\s*#?)\s*[:#-]?\s*([0-9A-Z]{6,14})/i)
-        || text.match(/\b(\d{4}602[A-Z0-9]{3,6})\b/i);
-      const orderNumber = orderMatch ? orderMatch[1].toUpperCase() : `INV-${Date.now().toString().slice(-5)}`;
+      // Extract Order # / Invoice # (prioritize top-right / Slumberland order number format, ignoring QK quote numbers)
+      const topHeaderText = lines.slice(0, 6).join(' ');
+      const topRightMatch = topHeaderText.match(/\bNUMBER\s*[:#-]?\s*([0-9A-Z]{6,15})\b/i);
+      const anyNumberMatch = text.match(/\bNUMBER\s*[:#-]?\s*([0-9A-Z]{6,15})\b/i);
+      const orderMatches = [
+        ...(topRightMatch ? [topRightMatch] : []),
+        ...(anyNumberMatch ? [anyNumberMatch] : []),
+        ...topHeaderText.matchAll(/(?:ORDER\s*#?|INV(?:OICE)?\s*#?)\s*[:#-]?\s*([0-9A-Z]{6,15})/gi),
+        ...topHeaderText.matchAll(/\b(\d{4}602[A-Z0-9]{2,7})\b/gi),
+        ...text.matchAll(/(?:ORDER\s*#?|INV(?:OICE)?\s*#?)\s*[:#-]?\s*([0-9A-Z]{6,15})/gi),
+        ...text.matchAll(/\b(\d{4}602[A-Z0-9]{2,7})\b/gi)
+      ];
+      const orderCandidate = orderMatches
+        .map(m => String(m[1] || '').trim().toUpperCase())
+        .find(code => !code.startsWith('QK') && /\d/.test(code));
+      const orderNumber = orderCandidate || `INV-${Date.now().toString().slice(-5)}`;
       const orderDate = normalizeCsvDate('', orderNumber);
 
-      const delivMatch = text.match(/DELIVERY\s*[:]?\s*([^\n]+)/i);
-      const rawDeliv = delivMatch ? delivMatch[1] : '';
+      // Extract Delivery Date & Method (top-right / delivery block)
+      const delivBlockMatch = text.match(/DELIVERY\s*[:]?\s*([^\n]+)/i);
+      const zoneMatch = text.match(/\bZONE\s*[:]?\s*([A-Z0-9-]+)\b/i);
+      const rawDeliv = [delivBlockMatch ? delivBlockMatch[1] : '', zoneMatch ? `ZONE ${zoneMatch[1]}` : ''].filter(Boolean).join(' ');
       const deliveryDate = cleanDeliveryDateValue(rawDeliv);
-      const deliveryMethod = normalizeDeliveryMethod(text, rawDeliv);
+      const deliveryMethod = normalizeDeliveryMethod(`${text}\n${rawDeliv}`, rawDeliv);
 
-      const custMatch = text.match(/CUSTOMER\s*[:]?\s*([^\n]+)/i);
+      // Extract Customer Name from top-middle block (stops before inline M/P, S/P, EMAIL, or C. CODE)
+      const custMatch = text.match(/CUSTOMER\s*[:]?\s*([A-Z0-9/&.,' -]{2,60}?)(?=\s+(?:M\/P|S\/P|PHONE|EMAIL|C\.\s*CODE|SALES\s*PERSON|DELIVERY|ORDER)\b|$)/i);
       const customerName = custMatch ? custMatch[1].trim() : 'Walk-In Customer';
 
+      // Extract primary phone (M/P or S/P or standard phone number)
       const phoneMatch = text.match(/(?:M\/P|S\/P|PHONE|TEL)\s*[:]?\s*(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/i)
         || text.match(/(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/);
       const phone = phoneMatch ? phoneMatch[1].trim() : 'N/A';
 
-      const emailMatch = text.match(/([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
+      // Extract email (ignore N/A or None)
+      const emailMatch = text.match(/EMAIL\s*[:]?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i)
+        || text.match(/\b([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b/i);
       const email = emailMatch ? emailMatch[1].trim() : 'N/A';
 
-      const addrLine = lines.find(l => /\b[A-Z]{2}\s+\d{5}\b/.test(l) && !/fridley,\s*mn\s*55432/i.test(l));
-      const address = addrLine || 'N/A';
+      // Extract customer address line (prefer lines containing MN/WI/IA/etc. + 5-digit zip, excluding Slumberland Fridley store header)
+      const addrLine = lines.find(l =>
+        /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(l)
+        && !/slumberland/i.test(l)
+        && !/fridley,\s*mn\s*55432/i.test(l)
+      );
+      const address = addrLine
+        ? addrLine.replace(/\b(?:M\/P|S\/P|EMAIL|C\.\s*CODE)\b.*$/i, '').trim() || 'N/A'
+        : 'N/A';
 
       const grabMoney = regex => {
         const m = text.match(regex);
         return m ? parseCurrencyCell(m[1]) : 0;
       };
 
-      const deliveryFee = grabMoney(/Delivery\s*[:]?\s*\$?([\d,]+\.\d{2})/i);
-      const taxAmount = grabMoney(/(?:Sales\s*)?Tax\s*[:]?\s*\$?([\d,]+\.\d{2})/i);
-      const grandTotal = grabMoney(/(?:Grand\s*)?Total\s*[:]?\s*\$?([\d,]+\.\d{2})/i);
-      const balanceDue = grabMoney(/Balance\s*Due\s*[:]?\s*\$?([\d,]+\.\d{2})/i);
-      const grossSales = grabMoney(/(?:Gross\s*Sales|Subtotal)\s*[:]?\s*\$?([\d,]+\.\d{2})/i);
+      const deliveryFee = grabMoney(/(?:Delivery\s*(?:Fee|Charge)?)\s*[:]?\s*\$?\s*([\d,]+\.\d{2})/i);
+      const otherCharge = grabMoney(/(?:Other\s*CHG|Other\s*Charge|Misc\.?\s*Fee)\s*[:]?\s*\$?\s*([\d,]+\.\d{2})/i);
+      const taxAmount = grabMoney(/(?:Sales\s*)?Tax\s*[:]?\s*\$?\s*([\d,]+\.\d{2})/i);
+      const grandTotal = grabMoney(/(?:Grand\s*)?Total\s*[:]?\s*\$?\s*([\d,]+\.\d{2})/i);
+      const balanceDueMatch = text.match(/Balance\s*Due\s*[:]?\s*\(?\s*\$?\s*([\d,]+\.\d{2})\s*\)?/i);
+      const balanceDue = balanceDueMatch ? parseCurrencyCell(balanceDueMatch[1]) : (grandTotal > 0 ? 0 : 0);
+      const discountAmt = Math.abs(grabMoney(/(?:Applied\s*Discount|Discount)\s*[:]?\s*-?\s*\$?\s*([\d,]+\.\d{2})/i));
+      const grossSales = grabMoney(/(?:Gross\s*Sales|Merchandise\s*Subtotal|Subtotal)\s*[:]?\s*\$?\s*([\d,]+\.\d{2})/i);
 
       let protectionPlan = 0;
       const itemDescriptions = [];
       lines.forEach(line => {
         if (/declined\s*5\s*yr|estimated\s*for\s*arrival|eta2to4/i.test(line)) return;
-        const itemM = line.match(/^(\d+)\s+(?:On\s*Order|In\s*Stock|Delivered)?\s*([A-Z0-9]{5,12})\s+[A-Z]{2,6}\s+(.+?)\s+\$?([\d,]+\.\d{2})$/i);
+        // Match Slumberland invoice line items with SKU, status/vendor, description, and trailing amount
+        const itemM = line.match(/^(\d+)\s+(?:On\s*Order|In\s*Stock|Delivered|Will\s*Call|RESELECT|ONACCOUNT)?\s*[A-Z0-9/-]{3,16}\s+(.+?)\s+(-?\$?[\d,]+\.\d{2})$/i);
         if (itemM) {
           const qty = parseInt(itemM[1], 10) || 1;
-          const sku = itemM[2].toUpperCase();
-          const desc = itemM[3].trim();
-          const price = parseCurrencyCell(itemM[4]);
-          if (/unaplus|unabase|protection|slumbercare/i.test(`${sku} ${desc}`)) {
-            protectionPlan += price;
-          } else {
-            itemDescriptions.push(`${qty}x ${desc} (${sku})`);
+          const rawDesc = itemM[2].trim();
+          const price = parseCurrencyCell(itemM[3]);
+          const cleanDesc = rawDesc
+            .replace(/\s*\*{2,}\s*Covered\s+by\s+[^\n$]+/i, '')
+            .replace(/\s*-\s*(?:MAWA|LAZY|UNAM|FKLN|DIME|ASHL|WI\d{2}|SD\d{2})\b.*$/i, '')
+            .trim();
+          if (/unaplus|unabase|slumbercare|protection\s*plan/i.test(`${line}`)) {
+            if (price > 0) protectionPlan += price;
+          } else if (cleanDesc) {
+            itemDescriptions.push(`${qty}x ${cleanDesc}`);
           }
         }
       });
 
-      const subtotal = grossSales > 0
-        ? Number(Math.max(0, grossSales - protectionPlan).toFixed(2))
-        : Number(Math.max(0, grandTotal - taxAmount - deliveryFee - protectionPlan).toFixed(2));
-      const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan).toFixed(2));
+      const netMerchandise = grossSales > 0
+        ? Math.max(0, grossSales - discountAmt)
+        : Math.max(0, grandTotal - taxAmount - deliveryFee - otherCharge);
+      const subtotal = Number(Math.max(0, netMerchandise - protectionPlan).toFixed(2));
+      const goalEligibleCost = Number((subtotal + deliveryFee + protectionPlan + otherCharge).toFixed(2));
       const totalCost = grandTotal > 0 ? grandTotal : Number((goalEligibleCost + taxAmount).toFixed(2));
 
       return {
@@ -3600,12 +3634,12 @@
         address,
         itemsPurchased: itemDescriptions.join(', ') || 'Slumberland Showroom Order',
         subtotal,
-        deliveryFee,
-        protectionPlan,
+        deliveryFee: Number((deliveryFee + otherCharge).toFixed(2)),
+        protectionPlan: Number(protectionPlan.toFixed(2)),
         taxAmount,
         goalEligibleCost,
         totalCost,
-        status: 'Confirmed',
+        status: balanceDue <= 0.01 ? 'Confirmed' : 'Pending',
         paidInFull: balanceDue <= 0.01,
         isSplit: false
       };
